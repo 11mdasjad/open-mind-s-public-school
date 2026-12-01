@@ -58,6 +58,7 @@ import { Brand, Modal } from "./App";
 import { modules, admins, roles, type Field } from "../shared/modules";
 import "./portal-theme.css";
 import "./student-roster.css";
+import {compareStudentRoll} from '../shared/student-register';
 const FeeOffice=lazy(()=>import("./FeeOffice").then(m=>({default:m.FeeOffice})));
 const EmployeeDirectory=lazy(()=>import('./EmployeeDirectory').then(m=>({default:m.EmployeeDirectory})));
 const AdminDashboard=lazy(()=>import('./AdminDashboard').then(m=>({default:m.AdminDashboard})));
@@ -511,6 +512,7 @@ export function Portal({
         (r.status || r.role || r.className || r.data?.className) === filter) &&
       (!sessionFilter || (r.session || r.data?.session) === sessionFilter),
   );
+  if(tab === 'students')filtered.sort(compareStudentRoll);
   const pageSize = tab === "students"
     ? studentPageSize === "all" ? Math.max(1, filtered.length) : studentPageSize
     : 8;

@@ -1,4 +1,11 @@
-# Open Mind School APK 1.4.1
+# Open Mind School APK 1.4.2
+
+## Version 1.4.2 — Roll number order
+
+Student lists sort by roll number numerically before pagination (1, 2, 3, … 10).
+Attendance and class fee lists use the same ordering. Blank roll numbers appear
+last; equal roll numbers sort by student name. Stored school records are unchanged.
+Version code 11 uses the existing school signing key for an in-place update.
 
 ## Version 1.4.1 — Student list readability
 
@@ -29,7 +36,7 @@ project. It retains the Android WebView package and existing backend; it is not
 a React Native/Expo rewrite and does not claim to be an EAS build.
 
 - Application ID: `in.openmindspublicschool.app`
-- Version: `1.4.1`, versionCode `10`
+- Version: `1.4.2`, versionCode `11`
 - Launcher icon: the original school logo, shared with the login screen, on a white adaptive background.
 - API origin: `https://www.openmindspublicschool.in`
 - Android 8+; signed with the same local release key as version 1.0.

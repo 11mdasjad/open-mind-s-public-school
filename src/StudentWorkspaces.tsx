@@ -2,7 +2,7 @@ import {useEffect, useMemo, useState, type ReactNode} from 'react';
 import {ArrowLeft, ArrowRight, Check, CalendarDays} from 'lucide-react';
 import {api, today} from './api';
 import {mobileApp} from './mobile';
-import {schoolClasses, classKey, classLabel} from '../shared/student-register';
+import {schoolClasses, classKey, classLabel, compareStudentRoll} from '../shared/student-register';
 import {canManageModule} from '../shared/portals';
 import './student-workspaces.css';
 import {SchoolFeeSchedule} from './FeeSchedule';
@@ -27,7 +27,7 @@ export function AttendanceWorkspace({user,staffAttendance}:{user:Row;staffAttend
     if(!selected)return;let live=true;setLoading(true);setRecords([]);setError('');
     api('/attendance/register?'+new URLSearchParams({className:selected,month})).then(result=>{if(live)setRecords(result.records);}).catch(e=>{if(live)setError(e.message);}).finally(()=>{if(live)setLoading(false);});return()=>{live=false;};
   },[selected,month,revision]);
-  const classRoster=useMemo(()=>roster.filter(s=>classKey(s.className)===classKey(selected)).sort((a,b)=>String(a.details?.rollNumber||'').localeCompare(String(b.details?.rollNumber||''),undefined,{numeric:true})||a.name.localeCompare(b.name)),[roster,selected]);
+  const classRoster=useMemo(()=>roster.filter(s=>classKey(s.className)===classKey(selected)).sort(compareStudentRoll),[roster,selected]);
   const people=useMemo(()=>classRoster.filter(s=>(!section||s.section===section)&&[s.name,s.admissionNo,s.details?.rollNumber].some(value=>String(value||'').toLowerCase().includes(search.toLowerCase()))),[classRoster,section,search]);
   const dayRecords=useMemo(()=>new Map(records.filter(r=>r.date===day).map(r=>[r.personKey,r])),[records,day]);
   const summary=useMemo(()=>{
@@ -81,6 +81,6 @@ export function AttendanceWorkspace({user,staffAttendance}:{user:Row;staffAttend
 }
 export function FeeWorkspace({onOpen,initialClass=''}:{onOpen:(student:Row)=>void;initialClass?:string}){
   const [revision,setRevision]=useState(0),{roster,error,loading}=useRoster(revision),[selected,setSelected]=useState(initialClass),[query,setQuery]=useState('');
-  const people=useMemo(()=>roster.filter(s=>(!selected||classKey(s.className)===classKey(selected))&&[s.name,s.admissionNo,s.details?.rollNumber].some(value=>String(value||'').toLowerCase().includes(query.toLowerCase()))),[roster,selected,query]);
+  const people=useMemo(()=>roster.filter(s=>(!selected||classKey(s.className)===classKey(selected))&&[s.name,s.admissionNo,s.details?.rollNumber].some(value=>String(value||'').toLowerCase().includes(query.toLowerCase()))).sort(compareStudentRoll),[roster,selected,query]);
   return <section className="data-panel register-workspace"><div className="rw-heading"><div><h2>{selected?`${selected} fees`:'Student fees'}</h2><p>Class → student → month → fee details and payment.</p></div><label>Find student<input aria-label="Find fee student" placeholder="Name, roll or admission no." value={query} onChange={e=>setQuery(e.target.value)}/></label></div>{!selected&&!query&&<details className="fs-details"><summary>View monthly fee structure &amp; calculate total</summary><SchoolFeeSchedule/></details>}{error?<p className="error rw-pad">{error}<button onClick={()=>setRevision(v=>v+1)}>Retry</button></p>:loading?<p className="rw-pad" role="status">Loading students…</p>:!selected&&!query?<ClassCards roster={roster} onSelect={setSelected} purpose="fees"/>:<><div className="rw-controls"><button className="small-button" onClick={()=>{setSelected('');setQuery('');}}><ArrowLeft size={14}/>All classes</button><span>{people.length} students</span></div><div className="rw-student-list">{people.map(student=><button className="rw-student-card" key={student.id} onClick={()=>onOpen(student)}><span><strong>{student.name}</strong><small>{classLabel(student.className)} {student.section||''} · Roll {student.details?.rollNumber||'—'} · {student.admissionNo||'Admission pending'}</small></span><span>Monthly fees <ArrowRight size={16}/></span></button>)}</div>{!people.length&&<p className="rw-pad">No students match this search.</p>}</>}</section>;
 }
