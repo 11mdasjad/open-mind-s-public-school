@@ -1,8 +1,9 @@
+import {PeopleAndSharing,CredentialBatch} from './PeopleAndSharing';
 import { downloadFile } from './mobile';
 import {NotificationBell,NotificationCenter} from './NotificationCenter';
 import {EmployeeCredentials} from './EmployeeCredentials';
 import {WorkspaceDashboard,FlowPanel,SchoolSettings} from './FlowWorkspace';
-import { useEffect, useState, lazy, Suspense, type ReactNode } from "react";
+import { useEffect, useState, useRef, lazy, Suspense, type ReactNode } from "react";
 import {
   LayoutDashboard,
   Users,
@@ -288,7 +289,7 @@ const nav = [
       ["notifications", "Notifications", Bell],
       ["permissions", "Roles & permissions", ShieldCheck],
       ["cms", "Website CMS", Globe],
-      ["users", "Users & access", ShieldCheck],
+      ["users", "People and Sharing", ShieldCheck],
       ["accessRequests", "Account recovery", ShieldCheck],
       ["documents", "Documents", FileText],
       ["audit", "Activity log", History],
@@ -395,6 +396,7 @@ export function Portal({
     setToast(message);
     setTimeout(() => setToast(""), 5000);
   };
+  const credentialResetInFlight=useRef(false);
   const refresh = () => setRevision((r) => r + 1);
   const profileId = ['students','fees'].includes(tab) ? new URLSearchParams(route.split('?')[1] || '').get('profile') : null;
   const openStudentProfile = (student: Row) => { location.hash = `${portalHome(user.role, 'students')}?profile=${encodeURIComponent(student.id)}`; };
@@ -802,6 +804,7 @@ export function Portal({
           )}
           {user.role === "Super Admin" && r.id !== user.id && (
             <>
+              {r.active&&['Teacher','Class Teacher','Employee'].includes(r.role)&&<button className="small-button" onClick={()=>setModal({type:'confirm',title:`Generate new password · ${r.name}?`,text:'This replaces the current password and signs this person out of all devices. Save and share the new 8-digit password privately.',run:async()=>{if(credentialResetInFlight.current)return;credentialResetInFlight.current=true;try{const data=await api(`/users/${r.id}/generated-credentials`,'POST',{});setModal({type:'peopleCredentials',title:'Save new login credentials',credentials:[data.credentials]});refresh();}catch(e:any){notify(e.message);}finally{credentialResetInFlight.current=false;}}})}>Generate 8-digit password</button>}
               <button className="small-button" onClick={()=>setModal({type:'form',title:`Set password · ${r.name}`,endpoint:`/users/${r.id}/password`,fields:[{key:'password',label:'New password (8+ characters)',type:'password',required:true}]})}>Set password</button>
               <button
                 className="icon-button"
@@ -1452,7 +1455,7 @@ export function Portal({
                         payroll:
                           "Prepare salary records and review them before approval.",
                         cms: "Keep your school website fresh, without writing code.",
-                        users: "Give every person the access they need.",
+                        users: "Create logins, share credentials privately and manage school access.",
                         attendance:
                           "Show up. Check in. Keep every day accounted for.",
                         reports: "Your school records, ready to take with you.",
@@ -1531,6 +1534,7 @@ export function Portal({
             </div>
           </div>
           {new URLSearchParams(route.split('?')[1]||'').has('record')&&<div className="notification-record-context"><span>Showing the record linked to your notification. If it is no longer active or available to your account, it will not appear below.</span><button onClick={()=>go(tab)}>Show all records</button></div>}
+          {tab==='users'&&user.role==='Super Admin'&&<PeopleAndSharing onMapClasses={()=>go('academics')} onGenerated={credentials=>{setModal({type:'peopleCredentials',title:'Save login credentials',credentials});refresh();notify('Accounts and linked employee profiles created.');}}/>}
           <Suspense fallback={<p role="status" className="rw-pad">Loading workspace…</p>}>
           {["fees","feeStructures"].includes(tab) && !profileId ? <FeeOffice user={user} initialPage={tab==="feeStructures"?"structure":"overview"}/> : error ? (
             <div className="error-state">
@@ -1903,7 +1907,7 @@ export function Portal({
         >
           {modal.type === 'student-profile' ? (
             <StudentRecordProfile student={modal.record} />
-          ) : modal.type === 'credentials' ? <EmployeeCredentials credentials={modal.credentials} notify={notify}/>:modal.type === 'details' ? <div className="record-details"><dl>{(modules[tab]?.fields||[]).filter(f=>!['title','documentId'].includes(f.key)).map(f=><div key={f.key}><dt>{f.label}</dt><dd>{f.type==='employee'?employees.find(e=>e.id===modal.record.data[f.key])?.name||'School employee':f.type==='student'?students.find(s=>s.id===modal.record.data[f.key])?.name||'Student':String(modal.record.data[f.key]??'—')}</dd></div>)}</dl>{modal.record.data.documentId&&<a className="button light" href={`/api/documents/${modal.record.data.documentId}`}><Download size={16}/> Download attachment</a>}{tab==='submissions'&&modal.record.data.feedback&&<p><strong>Teacher feedback:</strong> {modal.record.data.feedback}</p>}{tab==='homework'&&user.role==='Student'&&<button className="button dark" onClick={()=>setModal({type:'submit',title:'Submit your work',assignment:modal.record})}>Submit your work <ArrowUpRight size={16}/></button>}</div> : modal.type==='submit'? <SubmissionForm assignment={modal.assignment} onDone={()=>{setModal(null);refresh();notify('Your assignment has been submitted.');go('submissions')}}/> : modal.type === "grading" ? (
+          ) : modal.type === 'peopleCredentials' ? <CredentialBatch credentials={modal.credentials} notify={notify}/> : modal.type === 'credentials' ? <EmployeeCredentials credentials={modal.credentials} notify={notify}/>:modal.type === 'details' ? <div className="record-details"><dl>{(modules[tab]?.fields||[]).filter(f=>!['title','documentId'].includes(f.key)).map(f=><div key={f.key}><dt>{f.label}</dt><dd>{f.type==='employee'?employees.find(e=>e.id===modal.record.data[f.key])?.name||'School employee':f.type==='student'?students.find(s=>s.id===modal.record.data[f.key])?.name||'Student':String(modal.record.data[f.key]??'—')}</dd></div>)}</dl>{modal.record.data.documentId&&<a className="button light" href={`/api/documents/${modal.record.data.documentId}`}><Download size={16}/> Download attachment</a>}{tab==='submissions'&&modal.record.data.feedback&&<p><strong>Teacher feedback:</strong> {modal.record.data.feedback}</p>}{tab==='homework'&&user.role==='Student'&&<button className="button dark" onClick={()=>setModal({type:'submit',title:'Submit your work',assignment:modal.record})}>Submit your work <ArrowUpRight size={16}/></button>}</div> : modal.type==='submit'? <SubmissionForm assignment={modal.assignment} onDone={()=>{setModal(null);refresh();notify('Your assignment has been submitted.');go('submissions')}}/> : modal.type === "grading" ? (
             <GradingRules
               onDone={() => {
                 setModal(null);

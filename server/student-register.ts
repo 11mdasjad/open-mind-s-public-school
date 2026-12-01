@@ -15,7 +15,7 @@ export async function allowedDraftStudents(req: any) {
   const classes = await db.entry.findMany({where:{module:'academics',archived:false},select:{title:true,data:true}});
   return records.filter(student=>classes.some(row=>{
     const data=row.data as any;
-    return data.teacherId===employee.id && classKey(row.title)===classKey(student.className) && (!student.section || data.section===student.section) && (!student.session || data.session===student.session);
+    return data.teacherId===employee.id && classKey(row.title)===classKey(student.className) && String(data.section||'').trim()===String(student.section||'').trim() && String(data.session||'').trim()===String(student.session||'').trim();
   }));
 }
 export const invoiceScope = (students: {id:string}[], drafts: {id:string}[]) => ({OR:[{studentId:{in:students.map(row=>row.id)}},{draftStudentId:{in:drafts.map(row=>row.id)}}]});

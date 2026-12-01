@@ -1,3 +1,4 @@
+import {registerPeopleRoutes, generateSchoolPassword} from './people.js';
 import {registerFeeOffice} from './fee-office.js';
 import {saveVersion,serial,FeeOfficeError} from './fee-office-core.js';
 import {emitSchoolNotification,registerNotificationRoutes} from './notifications.js';
@@ -436,6 +437,16 @@ async function queryAllowedStudents(req: Request) {
 function allowedStudents(req: Request): ReturnType<typeof queryAllowedStudents> {
   return (req as any).studentScopePromise ||= queryAllowedStudents(req);
 }
+// Attendance always follows the current class/section/session assignment, including for teachers who registered a student.
+async function attendanceStudents(req: Request) {
+  const [registered,drafts]=await Promise.all([allowedStudents(req),allowedDraftStudents(req)]);
+  if(!['Teacher','Class Teacher'].includes(req.account.role))return {registered,drafts};
+  const employee=await db.employee.findFirst({where:{userId:req.account.id,archived:false}});
+  if(!employee)return {registered:[],drafts:[]};
+  const classes=await db.entry.findMany({where:{module:'academics',archived:false}});
+  const assigned=(student:any)=>classes.some(c=>{const d=c.data as any;return d.teacherId===employee.id&&classKey(c.title)===classKey(student.className)&&String(d.section||'').trim()===String(student.section||'').trim()&&String(d.session||'').trim()===String(student.session||'').trim();});
+  return {registered:registered.filter(assigned),drafts:drafts.filter(assigned)};
+}
 async function requireStudent(req: Request, studentId: string | null) {
   if (!(await allowedStudents(req)).some((s) => s.id === studentId) && !(await allowedDraftStudents(req)).some(s=>s.id===studentId))
     fail(403, "Student is outside your authorised records.");
@@ -596,10 +607,11 @@ router.get('/students/register', wrap(async(req,res)=>{
   const [students,drafts]=await Promise.all([allowedStudents(req),allowedDraftStudents(req)]);
   res.json([...students.map(s=>({...s,isDraft:false})),...drafts]);
 }));
+router.get('/attendance/roster',wrap(async(req,res)=>{const {registered,drafts}=await attendanceStudents(req);res.json([...registered.map(s=>({...s,isDraft:false})),...drafts]);}));
 router.get('/attendance/register', wrap(async(req,res)=>{
   const month=z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).parse(req.query.month);
   const selected=z.string().min(1).parse(req.query.className);
-  const [students,drafts]=await Promise.all([allowedStudents(req),allowedDraftStudents(req)]);
+  const {registered:students,drafts}=await attendanceStudents(req);
   const roster=[...students,...drafts].filter(s=>classKey(s.className)===classKey(selected)&&(!req.query.section||s.section===req.query.section));
   const records=await db.attendance.findMany({where:{personKey:{in:roster.map(s=>s.id)},period:'Daily',date:{gte:`${month}-01`,lte:`${month}-31`}},orderBy:{date:'asc'}});
   res.json({month,className:selected,records});
@@ -954,7 +966,7 @@ router.post(
     permit(req, [...admins, "HR Manager"]);
     const d = employeeSchema.parse(req.body);
     const generateCredentials=z.boolean().optional().parse(req.body.generateCredentials)||false;
-    const generatedPassword=randomBytes(18).toString("base64url");
+    const generatedPassword=generateSchoolPassword();
     const token = randomBytes(32).toString("hex");
     let newAccount=false;
     const e = await db.$transaction(async (tx) => {
@@ -992,7 +1004,7 @@ router.post(
 router.post('/employees/:id/login',wrap(async(req,res)=>{
   if(req.account.role!=='Super Admin')fail(403,'Only Super Admin can create a separate employee login.');
   const {email:loginEmail}=z.object({email}).strict().parse(req.body);
-  const generatedPassword=randomBytes(18).toString('base64url');
+  const generatedPassword=generateSchoolPassword();
   const employee=await db.$transaction(async tx=>{
     const existing=await tx.employee.findUnique({where:{id:req.params.id},include:{user:true}});
     if(!existing||existing.archived)fail(404,'Employee record not found.');
@@ -1011,7 +1023,7 @@ router.post('/employees/:id/credentials',wrap(async(req,res)=>{
   const employee=await db.employee.findUnique({where:{id:req.params.id},include:{user:true}});
   if(!employee||employee.archived||!employee.user.active)fail(404,'Active employee account not found.');
   if(employee.userId===req.account.id)fail(400,'Use account settings to change your own password.');
-  const generatedPassword=randomBytes(18).toString('base64url');
+  const generatedPassword=generateSchoolPassword();
   await db.$transaction(async tx=>{
     await tx.user.update({where:{id:employee.userId},data:{passwordHash:await bcrypt.hash(generatedPassword,12),failedAttempts:0,lockedUntil:null}});
     await tx.session.deleteMany({where:{userId:employee.userId}});
@@ -1056,7 +1068,8 @@ router.delete(
 router.get(
   "/attendance",
   wrap(async (req, res) => {
-    const ids = (await allowedStudents(req)).map((s) => s.id);
+    const scoped = await attendanceStudents(req);
+    const ids = [...scoped.registered,...scoped.drafts].map(s=>s.id);
     const e = await db.employee.findUnique({
       where: { userId: req.account.id },
     });
@@ -1067,7 +1080,7 @@ router.get(
             ? {}
             : {
                 OR: [
-                  { studentId: { in: ids } },
+                  { personKey: { in: ids } },
                   ...(e ? [{ employeeId: e.id }] : []),
                 ],
               }),
@@ -1106,7 +1119,7 @@ router.post(
       .parse(req.body);
     if (d.date > date())
       fail(400, "Attendance cannot be marked in the future.");
-    const [registered, drafts] = await Promise.all([allowedStudents(req), allowedDraftStudents(req)]);
+    const {registered,drafts} = await attendanceStudents(req);
     const registeredIds=new Set(registered.map(s=>s.id)), draftIds=new Set(drafts.map(s=>s.id));
     if(new Set(d.records.map(r=>r.studentId||r.employeeId)).size!==d.records.length) fail(400,'Duplicate attendance records.');
     for (const r of d.records) {
@@ -1904,6 +1917,7 @@ registerExtensions(router, {
 registerWorkflowRoutes(router,{wrap,permit,fail,audit,allowedStudents,scopedEntries,requireStudent});
 registerNotificationRoutes(router,{wrap,fail});
 registerAccessRoutes(router,{wrap,permit,fail,audit});
+registerPeopleRoutes(router,{wrap,fail});
 registerActivityRoutes(router,{wrap,permit,fail});
 registerMemberRoutes(router,{wrap,permit,fail,audit,allowedStudents,scopedEntries});
 const uploadDir = process.env.VERCEL ? path.join("/tmp", "uploads") : path.resolve("uploads");

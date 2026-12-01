@@ -5,6 +5,7 @@ const item=(key:string,label:string,description:string,icon:string,permission?:s
 export const features:Feature[]=[
  item('overview','Home','Your school day at a glance','home'),
  item('students','Student records','Profiles, class lists and registration','students','students'),
+ item('users','People and Sharing','Generate and share school login credentials','users','users'),
  item('employees','Teacher & staff records','Profiles and employee management','users','employees'),
  item('academics','Classes & sections','Class teachers, subjects and sessions','classes','academics'),
  item('attendance','Attendance register','Mark, save and review attendance','attendance','attendance'),
@@ -36,7 +37,7 @@ export const groups:Record<string,{title:string;description:string;keys:string[]
  schedule:{title:'Your schedule',description:'Classes, examinations and the school calendar.',keys:['timetable','exams','events','attendance-calendar','leave']},
  classes:{title:'Your classes',description:'Students and learning, all in one place.',keys:['students','academics','timetable','results']},
  tasks:{title:'Teaching tasks',description:'Plan lessons, review work and track progress.',keys:['homework','submissions','exams','notices','leave','notifications']},
- management:{title:'School management',description:'Manage the people and systems behind each school day.',keys:['students','employees','academics','attendance','homework','submissions','exams','fees','feeStructures','fee-history','notices','leave','approvals','library','events']},
+ management:{title:'School management',description:'Manage the people and systems behind each school day.',keys:['students','employees','users','academics','attendance','homework','submissions','exams','fees','feeStructures','fee-history','notices','leave','approvals','library','events']},
  profile:{title:'Your profile',description:'Your account, school records and preferences.',keys:['students','employees','attendance-calendar','fee-history','leave','documents','settings','support']},
 };
 export const navigation=(role:string)=>{

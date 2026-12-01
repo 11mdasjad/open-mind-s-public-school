@@ -182,3 +182,12 @@ Migration `202611130001_draft_student_fees` permits invoices to reference import
 - `PUT /api/fees/schedule/transport` accepts `{session, routes: [{route, amount}]}`. Requires fee and fee-structure management access and an administrator/accountant role. Existing invoices are not repriced.
 - `POST /api/fees` also accepts `scheduleKind: "tuition" | "transport"` and `transportRoute` for transport. These charges use the database rate for the student's class/session or selected route; the server determines their amount and description. Only one charge of the same scheduled kind can be assigned per student/month/session. Custom fee requests retain their existing behavior.
 - Monthly class assignments skip students already billed for that template/month. Fee schedules themselves do not create invoices.
+
+### People and Sharing (Super Admin only)
+
+- `POST /api/users/generate`: `{people: [{name, email?, role?}]}` (1–50). Roles: Class Teacher (default), Teacher, Employee. Missing emails are derived from the name at `openmind.in`. Returns `{credentials: [{userId,name,email,role,employeeNo,password,portal}]}` once with `Cache-Control: no-store`. Creates linked User/Employee/AuditLog records atomically; rejects duplicate emails with 409. Passwords are eight numeric digits, stored only as bcrypt hashes.
+- `POST /api/users/:id/generated-credentials`: `{}`. Replaces an active teacher/employee password, clears lockout, revokes sessions and reset tokens, and returns one-time credentials. Cannot reset the caller or privileged/student accounts.
+- `GET /api/attendance/roster`: attendance-authorized registered and imported students. Teachers see only their current academic class/section/session assignments. `/attendance/register`, attendance history and attendance writes apply the same restriction.
+
+- `GET /api/users/class-mappings`: Super Admin only; lists actual class/section/session groups with counts, current mappings and active teachers.
+- `PUT /api/users/class-mappings`: `{className, section, session, teacherId}`. Assigns or reassigns that exact group. Empty section/session values explicitly target imported records with those fields missing; they never act as wildcards.

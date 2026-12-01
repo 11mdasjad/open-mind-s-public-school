@@ -59,9 +59,9 @@ export const modules: Record<string, Module> = {
     roles: admins,
     fields: [
       f("title", "Class name"),
-      f("session", "Academic session"),
-      f("section", "Section"),
-      f("subjects", "Subjects"),
+      f("session", "Academic session (blank if not recorded)", "text", false),
+      f("section", "Section (blank if not recorded)", "text", false),
+      f("subjects", "Subjects", "text", false),
       f("teacherId", "Class teacher", "employee"),
     ],
   },

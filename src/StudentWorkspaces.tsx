@@ -9,17 +9,17 @@ import {SchoolFeeSchedule} from './FeeSchedule';
 type Row=Record<string,any>;
 const statuses=['Present','Absent','Late','Half Day','Leave'];
 const dayLabel=(day:string)=>new Date(`${day}T12:00:00`).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
-function useRoster(revision:number){
+function useRoster(revision:number,endpoint='/students/register'){
   const [roster,setRoster]=useState<Row[]>([]),[error,setError]=useState(''),[loading,setLoading]=useState(true);
-  useEffect(()=>{let live=true;setLoading(true);api('/students/register').then(rows=>{if(live){setRoster(rows);setError('');}}).catch(e=>{if(live)setError(e.message);}).finally(()=>{if(live)setLoading(false);});return()=>{live=false;};},[revision]);
+  useEffect(()=>{let live=true;setLoading(true);api(endpoint).then(rows=>{if(live){setRoster(rows);setError('');}}).catch(e=>{if(live)setError(e.message);}).finally(()=>{if(live)setLoading(false);});return()=>{live=false;};},[revision,endpoint]);
   return {roster,error,loading};
 }
-export function ClassCards({roster,onSelect,purpose}:{roster:Row[];onSelect:(name:string)=>void;purpose:string}){
+export function ClassCards({roster,onSelect,purpose,assignedOnly=false}:{roster:Row[];onSelect:(name:string)=>void;purpose:string;assignedOnly?:boolean}){
   const groups=useMemo(()=>[...new Set([...schoolClasses,...roster.map(s=>classLabel(s.className||'Unassigned'))])].map(name=>({name,count:roster.filter(s=>classKey(s.className)===classKey(name)).length})),[roster]);
-  return <div className="student-class-grid">{groups.map(group=><button key={group.name} className="student-class-card" onClick={()=>onSelect(group.name)} aria-label={`${group.name} ${purpose}, ${group.count} students`}><CalendarDays size={23}/><strong>{group.name}</strong><span>{group.count} students</span><ArrowRight size={17}/></button>)}</div>;
+  return <div className="student-class-grid">{groups.filter(group=>!assignedOnly||group.count>0).map(group=><button key={group.name} className="student-class-card" onClick={()=>onSelect(group.name)} aria-label={`${group.name} ${purpose}, ${group.count} students`}><CalendarDays size={23}/><strong>{group.name}</strong><span>{group.count} students</span><ArrowRight size={17}/></button>)}</div>;
 }
 export function AttendanceWorkspace({user,staffAttendance}:{user:Row;staffAttendance:ReactNode}){
-  const [revision,setRevision]=useState(0),{roster,error:rosterError,loading:rosterLoading}=useRoster(revision);
+  const [revision,setRevision]=useState(0),{roster,error:rosterError,loading:rosterLoading}=useRoster(revision,'/attendance/roster');
   const [selected,setSelected]=useState(''),[day,setDay]=useState(today()),[section,setSection]=useState(''),[search,setSearch]=useState(''),[staff,setStaff]=useState(false);
   const [records,setRecords]=useState<Row[]>([]),[edits,setEdits]=useState<Record<string,string>>({}),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[saveError,setSaveError]=useState('');
   const month=day.slice(0,7), manage=canManageModule(user.role,'attendance',user.permissions)&&['Super Admin','School Admin','Principal','Vice Principal','Teacher','Class Teacher','HR Manager'].includes(user.role);
@@ -46,7 +46,8 @@ export function AttendanceWorkspace({user,staffAttendance}:{user:Row;staffAttend
   return <section className="data-panel register-workspace">
     <div className="rw-heading"><div><h2>{selected?`${selected} attendance`:'Class attendance'}</h2><p>Choose a class and date. Tap P (present), A (absent) or Leave, then save attendance.{mobileApp&&' Tap a selected unsaved mark again to undo it.'}</p></div>{!['Student','Parent'].includes(user.role)&&<button className="small-button" onClick={()=>changeView(()=>setStaff(true))}>Staff / my attendance</button>}</div>
     {(rosterError||error)&&<p role="alert" className="error rw-pad">{rosterError||error} <button className="small-button" onClick={()=>setRevision(v=>v+1)}>Retry</button></p>}
-    {rosterLoading?<p className="rw-pad" role="status">Loading class register…</p>:!selected?<ClassCards roster={roster} onSelect={name=>{setSelected(name);setSection('');setSearch('');}} purpose="attendance"/>:<>
+    {!rosterLoading&&!rosterError&&!roster.length&&['Teacher','Class Teacher'].includes(user.role)&&<p className="rw-pad">No assigned students yet. Ask your administrator to map your class, section and academic session in Classes & subjects.</p>}
+    {rosterLoading?<p className="rw-pad" role="status">Loading class register…</p>:!selected?<ClassCards roster={roster} onSelect={name=>{setSelected(name);setSection('');setSearch('');}} purpose="attendance" assignedOnly={['Teacher','Class Teacher'].includes(user.role)}/>:<>
       <div className="rw-controls"><button className="small-button" disabled={busy} onClick={()=>changeView(()=>setSelected(''))}><ArrowLeft size={14}/>All classes</button><label>Date<input type="date" aria-label="Class attendance date" max={today()} value={day} disabled={busy} onChange={e=>{const value=e.target.value;if(value&&value<=today())changeView(()=>setDay(value));}}/></label><button className="small-button" disabled={busy} onClick={()=>changeView(()=>setDay(today()))}>Today</button><label>Section<select aria-label="Attendance section" value={section} onChange={e=>setSection(e.target.value)}><option value="">All sections</option>{[...new Set(classRoster.map(s=>s.section).filter(Boolean))].map(name=><option key={name}>{name}</option>)}</select></label><label>Find student<input aria-label="Find attendance student" placeholder="Name, roll or admission no." value={search} onChange={e=>setSearch(e.target.value)}/></label></div>
       <div className="rw-day-heading"><h3>{dayLabel(day)}</h3><span>{classRoster.length} students · {dayRecords.size} saved {dirty&&`· ${Object.keys(edits).length} unsaved changes`}</span></div>
       {message&&<p className="sp-notice rw-pad" role="status">{message}</p>}

@@ -1540,7 +1540,7 @@ test("school workflows, validation and account isolation", async (t) => {
   });
   await t.test('generated employee credentials: login, rotation, permissions and privacy',async()=>{
     const created=await request('/employees','POST',{name:'Generated Teacher',email:'generated-teacher@test.example',phone:'9999999999',department:'Science',designation:'Teacher',joiningDate:'2026-11-01',qualification:'B.Ed',salary:23000,generateCredentials:true});
-    assert.equal(created.status,201);const first=created.data.credentials;assert.equal(first.portal,'teacher');assert.ok(first.password.length>=20);assert.equal(created.data.activationTokens.length,0);
+    assert.equal(created.status,201);const first=created.data.credentials;assert.equal(first.portal,'teacher');assert.match(first.password,/^[1-9][0-9]{7}$/);assert.equal(created.data.activationTokens.length,0);
     const member:Client={};await login(first.email,first.password,member);
     assert.equal((await request('/auth/login','POST',{identifier:first.employeeNo,password:first.password,portal:'teacher'},{})).status,200);
     const url=`/employees/${created.data.record.id}/credentials`;
