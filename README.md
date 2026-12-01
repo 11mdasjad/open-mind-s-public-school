@@ -2,6 +2,52 @@
 
 A working school website and ERP built with React, TypeScript, Express, Prisma and PostgreSQL. The public website follows the supplied playful education reference: lavender backgrounds, purple and coral accents, editorial serif headings, original cutout portraits, learning programs and activity cards. The homepage includes downloadable activity guides, a working three-question quiz, school-life links, published notices and role-specific portal shortcuts. The admin overview includes a school illustration, interactive weekly calendar, linked record totals, fee and attendance summaries, a notice board, and searchable workspace categories. Vehicles, Routes, Transport, Inventory, Purchases and Delivery log are hidden from portal navigation and dashboard shortcuts; existing records remain stored. The sign-in screen keeps its green visual theme. Signed-in dashboards use a shared white, lavender and violet palette, with a purple sidebar, rounded white cards and dark headings across all seven role portals.
 
+## Android APK — सीधे लॉगिन से शुरू
+
+The Android project in `android/` packages this same portal and connects to
+`https://www.openmindspublicschool.in`. It uses the website's accounts, permissions,
+HTTPS session cookies and CSRF-protected API. Each cold launch opens sign-in;
+returning from the file picker or switching apps preserves the current screen.
+Public homepage navigation is unavailable inside the APK. The regular website
+build retains its homepage.
+
+**इंस्टॉल:** `Open-Mind-School-v1.0.0.apk` को Android 8 या नए फ़ोन पर खोलें।
+यदि फ़ोन पूछे तो उस Files/browser ऐप के लिए “Install unknown apps” अनुमति दें।
+अपना सही पोर्टल चुनें और वेबसाइट वाला ईमेल/ID व पासवर्ड डालें। लॉगिन और
+रिकॉर्ड देखने/सेव करने के लिए इंटरनेट चाहिए। यह offline attendance app नहीं है।
+
+The UI and essential school artwork are bundled for quick opening. All existing
+portal modules are included. Reports, CSV and Excel exports use Android's Save
+file dialog (up to 20 MB per export); uploads use Android's file picker. The app
+does not request broad storage access. External HTTPS/payment links are handed
+to an installed browser/payment app. An up-to-date Android System WebView is
+needed for native file saving. Online payment return flows need device testing.
+
+Rebuild with Node dependencies installed, JDK 17 and Android SDK 35:
+
+```sh
+export JAVA_HOME=/path/to/jdk-17
+export ANDROID_HOME=/path/to/android-sdk
+npm run android:build
+cd android
+./gradlew lintRelease
+```
+
+Output: `android/app/build/outputs/apk/release/app-release.apk`.
+`android:prepare` type-checks and builds the portal-only frontend separately into
+`dist-mobile/`, then copies it into Android assets. The signing script creates a
+private release key only once. Keep **both** `android/keystore/school-release.jks`
+and `android/signing.properties` backed up privately; subsequent APK updates need
+the same key and an increased `versionCode`. These private files are Git-ignored
+and are not part of the APK. No backend secrets are bundled.
+
+Validation: `node tests/android.browser.mjs` exercises the bundled UI using
+isolated fixtures, including login, five screen widths, attendance saving with
+CSRF, export handoff and logout. It does not modify live school records. Android
+release build, lint and signature verification are separate checks. Installation,
+keyboard, native file dialogs and payment-app returns still require a physical
+Android device; browser fixtures do not prove these device integrations.
+
 ## Open the local application
 
 The preview uses **http://127.0.0.1:5173/**. Choose **School portal → Create administrator account** for first-time local setup. There are no default passwords, fake school statistics or seeded student records.

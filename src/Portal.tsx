@@ -1,3 +1,4 @@
+import { downloadFile } from './mobile';
 import {NotificationBell,NotificationCenter} from './NotificationCenter';
 import {EmployeeCredentials} from './EmployeeCredentials';
 import {WorkspaceDashboard,FlowPanel,SchoolSettings} from './FlowWorkspace';
@@ -332,12 +333,7 @@ function exportCsv(rows: Row[], name: string) {
     ],
     { type: "text/csv;charset=utf-8" },
   );
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `open-mind-${name}-${today()}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
+  downloadFile(blob, `open-mind-${name}-${today()}.csv`);
 }
 export function Portal({
   route,
@@ -3108,12 +3104,7 @@ function Reports({
                   notify(d.error);
                   return;
                 }
-                const url = URL.createObjectURL(await r.blob());
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = `${kind}.pdf`;
-                a.click();
-                URL.revokeObjectURL(url);
+                downloadFile(await r.blob(), `${kind}.pdf`);
               }}
             >
               <Download size={14} />

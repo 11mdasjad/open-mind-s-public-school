@@ -1,0 +1,33 @@
+/* Only the APK opts into these rules; the public website keeps its layout. */
+.mobile-app { background:#f7f5fb; -webkit-tap-highlight-color:transparent; }
+.mobile-app .auth-page { min-height:100dvh; padding:0; background:#f3f8ed; }
+.mobile-app .auth-frame { display:block; min-height:100dvh; border:0; border-radius:0; box-shadow:none; background:#fff; }
+.mobile-app .auth-story,.mobile-app .auth-outside-footer,.mobile-app .auth-back,.mobile-app .back-to-site,.mobile-app .auth-card-footer>div { display:none; }
+.mobile-app .auth-card { margin:0; border-radius:0; padding:24px; min-height:100dvh; box-sizing:border-box; box-shadow:none; }
+.mobile-app .auth-form-content { margin:28px auto 12px; max-width:480px; }
+.mobile-app .auth-brand>div { font-size:13px; letter-spacing:1px; }
+.mobile-app .auth-brand small { font-size:9px; letter-spacing:2px; }
+.mobile-app .portal-selector { grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; margin-bottom:24px; }
+.mobile-app .portal-selector a { font-size:11px; min-height:56px; padding:8px 4px; }
+.mobile-app .auth-heading h2 { font-size:36px; line-height:1.1; }
+.mobile-app .auth-heading h2 br { display:none; }
+.mobile-app .auth-heading h2 br::after { content:' '; }
+.mobile-app .auth-heading p,.mobile-app .auth-form>label { font-size:14px; }
+.mobile-app .auth-input { height:52px; }
+.mobile-app .auth-input>input { font-size:16px; }
+.mobile-app .auth-input>button { min-width:44px; min-height:44px; }
+.mobile-app .auth-submit { min-height:52px; font-size:14px; }
+.mobile-app .auth-form-options { flex-wrap:wrap; }
+.mobile-app .auth-form-options>span,.mobile-app .auth-form-options>button { font-size:12px; }
+.mobile-app .auth-form-options>button { min-height:44px; }
+.mobile-app .auth-error,.mobile-app .auth-account-note,.mobile-app .auth-success>p { font-size:13px; }
+.mobile-app .auth-card-footer,.mobile-app .auth-card-footer button { font-size:12px; }
+.mobile-app .auth-card-footer button { min-height:44px; }
+.mobile-app .auth-features>span { font-size:10px; }
+.mobile-app .auth-access-note>p { font-size:11px; }
+@media(max-width:760px) {
+  .mobile-app input,.mobile-app select,.mobile-app textarea { font-size:16px; }
+  .mobile-app .small-button,.mobile-app .icon-button { min-height:44px; }
+  .mobile-app .modal { max-height:90dvh; }
+  .mobile-app .auth-card { padding:20px; }
+}

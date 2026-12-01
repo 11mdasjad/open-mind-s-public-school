@@ -18,3 +18,12 @@ backups/
 *.dump
 *.pem
 *.key
+dist-mobile/
+android/.gradle/
+android/**/build/
+android/app/src/main/assets/web/
+android/local.properties
+android/signing.properties
+android/keystore/
+*.apk
+*.aab

@@ -31,6 +31,7 @@ import {
   EyeOff,
 } from "lucide-react";
 import { api } from "./api";
+import { appRoute, mobileApp } from './mobile';
 import { HomePage } from "./HomePage";
 import {LoginPage} from "./LoginPage";
 import {isPortalRoute,portalHome,portalForRole,portalKinds,portalTab} from "../shared/portals";
@@ -125,7 +126,7 @@ export function Modal({
   );
 }
 export function App() {
-  const [route, setRoute] = useState(location.hash.slice(1) || "/");
+  const [route, setRoute] = useState(appRoute(location.hash.slice(1)));
   const [content, setContent] = useState<any>({
     pages: publicPages,
     notices: [],
@@ -139,18 +140,20 @@ export function App() {
   const [gallery, setGallery] = useState(0);
   useEffect(() => {
     const change = () => {
-      setRoute(location.hash.slice(1) || "/");
+      const next = appRoute(location.hash.slice(1));
+      if (mobileApp && next !== location.hash.slice(1)) history.replaceState(null, '', `#${next}`);
+      setRoute(next);
       setMenu(false);
       window.scrollTo(0, 0);
     };
     window.addEventListener("hashchange", change);
     window.addEventListener("popstate", change);
-    api("/public")
+    if (!mobileApp) api("/public")
       .then(setContent)
       .catch(() => {});
     Promise.all([
-      api("/setup").then(d=>setSetup(d.required)).catch(()=>{}),
-      api("/auth/me").then(d=>setUser(d.user)).catch(()=>{})
+      mobileApp ? Promise.resolve() : api("/setup").then(d=>setSetup(d.required)).catch(()=>{}),
+      mobileApp ? Promise.resolve() : api("/auth/me").then(d=>setUser(d.user)).catch(()=>{})
     ]).finally(()=>setAuthReady(true));
     return () => {window.removeEventListener("hashchange", change);window.removeEventListener("popstate",change)};
   }, []);
@@ -161,10 +164,10 @@ export function App() {
     if(!user){location.hash=`/login/${portalKinds.includes(requested as any)?requested:'admin'}`;return;}
     if(requested!==portalForRole(user.role))location.hash=portalHome(user.role,requested==='portal'?portalTab(route):'overview');
   },[route,user,authReady]);
-  useEffect(()=>{if(!isPortalRoute(route))api('/public').then(setContent).catch(()=>{})},[route]);
+  useEffect(()=>{if(!mobileApp&&!isPortalRoute(route))api('/public').then(setContent).catch(()=>{})},[route]);
   function portal(){location.hash=user?portalHome(user.role):'/login/admin';}
   const authRoute=route.startsWith('/login')||route==='/setup'||route.startsWith('/activate/');
-  if((authRoute||isPortalRoute(route))&&!authReady)return <div className="app-loading">Opening your school portal…</div>;
+  if((authRoute||isPortalRoute(route))&&!authReady&&!(mobileApp&&authRoute))return <div className="app-loading">Opening your school portal…</div>;
   if(authRoute||(isPortalRoute(route)&&!user))return <LoginPage route={authRoute?route:`/login/${route.split('/')[1]}`} setupAvailable={setup} onSuccess={u=>{setUser(u);setSetup(false);setModal('')}}/>;
   const page = route.split("/")[1] || "home";
   const main = content.pages[page] || publicPages.about;

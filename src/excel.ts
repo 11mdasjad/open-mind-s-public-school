@@ -1,3 +1,4 @@
+import { saveFile } from './mobile';
 import ExcelJS from "exceljs";
 export async function downloadExcel(rows: Record<string, any>[], name: string) {
   const workbook = new ExcelJS.Workbook();
@@ -29,16 +30,9 @@ export async function downloadExcel(rows: Record<string, any>[], name: string) {
     to: { row: 1, column: Math.max(columns.length, 1) },
   };
   const buffer = await workbook.xlsx.writeBuffer();
-  const url = URL.createObjectURL(
-    new Blob([buffer], {
-      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    }),
-  );
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `open-mind-${name}.xlsx`;
-  a.click();
-  URL.revokeObjectURL(url);
+  await saveFile(new Blob([buffer], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  }), `open-mind-${name}.xlsx`);
 }
 export async function readExcel(file: File) {
   if (file.size > 2 * 1024 * 1024)

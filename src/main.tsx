@@ -3,6 +3,9 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import "./styles.css";
 import "./home-theme.css";
+import './mobile.css';
+import { initializeMobileApp } from './mobile';
+initializeMobileApp();
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <App />

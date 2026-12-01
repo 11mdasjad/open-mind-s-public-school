@@ -20,7 +20,10 @@
     "test:fees": "node scripts/test-fee-office.mjs",
     "test:fees:browser": "node tests/fee-office.browser.mjs",
     "fees:initialize": "tsx scripts/initialize-fee-office.ts",
-    "fees:reminders": "tsx scripts/fee-reminders.ts"
+    "fees:reminders": "tsx scripts/fee-reminders.ts",
+    "android:prepare": "node scripts/android-prepare.mjs",
+    "android:signing": "node scripts/android-signing.mjs",
+    "android:build": "npm run android:prepare && npm run android:signing && cd android && ./gradlew assembleRelease"
   },
   "dependencies": {
     "@prisma/adapter-pg": "6.19.0",
