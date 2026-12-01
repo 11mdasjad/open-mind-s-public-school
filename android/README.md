@@ -1,4 +1,4 @@
-# Open Mind School APK 1.3.0
+# Open Mind School APK 1.3.1
 
 This update modifies the existing Android APK only, following the user's latest
 instruction to keep working in the APK instead of starting a separate mobile
@@ -6,7 +6,7 @@ project. It retains the Android WebView package and existing backend; it is not
 a React Native/Expo rewrite and does not claim to be an EAS build.
 
 - Application ID: `in.openmindspublicschool.app`
-- Version: `1.3.0`, versionCode `7`
+- Version: `1.3.1`, versionCode `8`
 - Launcher icon: the original school logo, shared with the login screen, on a white adaptive background.
 - API origin: `https://www.openmindspublicschool.in`
 - Android 8+; signed with the same local release key as version 1.0.
@@ -23,6 +23,12 @@ contrast and larger mobile labels. Portal headers stack
 the role and screen title without clipping. Notifications use readable body text
 and controls; navigation no longer floats a button over the inbox. Reports use
 full-width download buttons, a readable student selector, and clear disabled states.
+
+Attendance choices in the APK toggle on tap: tapping a pending choice again
+undoes it, and choosing another status replaces the selection. Only one status
+is selected per student. Undoing a correction to saved attendance restores the
+saved status; this does not delete existing attendance. The website retains its
+existing radio controls and the backend save contract is unchanged.
 
 Every cold launch opens login. Password visibility, loading/error states,
 administrator-assisted password recovery, activation links and the existing

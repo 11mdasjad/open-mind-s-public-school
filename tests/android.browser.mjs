@@ -74,15 +74,45 @@ try {
   await expect(page.locator('.apk-hero')).toBeVisible();
   await page.evaluate(() => location.hash = '/admin/attendance');
   await page.getByRole('button',{name:'Nursery attendance, 1 students'}).click();
-  await page.getByRole('group',{name:'Attendance for Test Student',exact:true}).getByRole('radio',{name:'Present',exact:true}).check();
+  const attendance=page.getByRole('group',{name:'Attendance for Test Student',exact:true});
+  const saveAttendance=page.getByRole('button',{name:'Save attendance',exact:true});
+  for(const status of ['Present','Absent','Leave']){
+    const control=attendance.getByRole('checkbox',{name:status,exact:true});
+    // Tap the visible tile, including its edge, rather than just the hidden input.
+    const tile=control.locator('..');await tile.tap({position:{x:8,y:8}});
+    await expect(control).toBeChecked();await expect(tile.locator('.rw-mark-check')).toHaveCSS('opacity','1');await expect(attendance.locator('input:checked')).toHaveCount(1);
+    await tile.tap({position:{x:8,y:8}});await expect(control).not.toBeChecked();await expect(tile.locator('.rw-mark-check')).toHaveCSS('opacity','0');
+    await expect(attendance.locator('input:checked')).toHaveCount(0);await expect(saveAttendance).toBeDisabled();
+    await expect(page.locator('.rw-review-totals .rw-total-not-marked dd')).toHaveText('1');
+  }
+  await attendance.getByRole('checkbox',{name:'Present',exact:true}).tap();
+  await attendance.getByRole('checkbox',{name:'Absent',exact:true}).tap();
+  await expect(attendance.getByRole('checkbox',{name:'Present',exact:true})).not.toBeChecked();
+  await expect(attendance.getByRole('checkbox',{name:'Absent',exact:true})).toBeChecked();
+  await expect(attendance.locator('input:checked')).toHaveCount(1);
+  await attendance.getByRole('checkbox',{name:'Absent',exact:true}).tap();
+  const leave=attendance.getByRole('checkbox',{name:'Leave',exact:true});await leave.focus();await page.keyboard.press('Space');await expect(leave).toBeChecked();await page.keyboard.press('Space');await expect(leave).not.toBeChecked();
+  await page.getByRole('button',{name:'Mark unmarked present',exact:true}).click();
+  await expect(attendance.getByRole('checkbox',{name:'Present',exact:true})).toBeChecked();
+  await attendance.getByRole('checkbox',{name:'Present',exact:true}).tap();await expect(saveAttendance).toBeDisabled();
+  assert.equal(marks.length,0,'Toggling pending marks does not write to the server');
+  await page.getByRole('group',{name:'Attendance for Test Student',exact:true}).getByRole('checkbox',{name:'Present',exact:true}).check();
   page.once('dialog',dialog=>dialog.dismiss());
   await page.getByRole('navigation',{name:'Main app navigation'}).getByRole('button',{name:'Home',exact:true}).click();
   await expect(page).toHaveURL(/#\/admin\/attendance$/);
-  await expect(page.getByRole('group',{name:'Attendance for Test Student',exact:true}).getByRole('radio',{name:'Present',exact:true})).toBeChecked();
+  await expect(page.getByRole('group',{name:'Attendance for Test Student',exact:true}).getByRole('checkbox',{name:'Present',exact:true})).toBeChecked();
   await page.getByRole('button',{name:'Save attendance',exact:true}).click();
   await expect(page.locator('.sp-notice')).toContainText('Attendance saved');
   assert.equal(marks[0].status, 'Present');
   assert.equal(csrfSeen, true, 'Existing server CSRF contract is preserved');
+  // Undoing a correction restores the existing saved mark without deleting it.
+  await attendance.getByRole('checkbox',{name:'Absent',exact:true}).tap();
+  await expect(attendance.getByRole('checkbox',{name:'Absent',exact:true})).toBeChecked();
+  await attendance.getByRole('checkbox',{name:'Absent',exact:true}).tap();
+  await expect(attendance.getByRole('checkbox',{name:'Present',exact:true})).toBeChecked();
+  await expect(saveAttendance).toBeDisabled();assert.equal(marks.length,1);
+  await expect(page.locator('.rw-review-totals .rw-total-present dd')).toHaveText('1');
+
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   await page.screenshot({path:'test-results/android-attendance.png',fullPage:true});
   await page.evaluate(() => { const a=document.createElement('a');a.href='/api/test-report';document.body.append(a);a.click();a.remove(); });
@@ -111,5 +141,5 @@ try {
   assert.equal(requests.includes('/api/public'), false);
   assert.equal(requests.includes('/api/auth/me'), false);
   assert.deepEqual(errors, []);
-  console.log('PASS: login-first launch, all seven portal selectors, five mobile widths, invalid/valid login, CSRF attendance save, PDF/CSV/Excel handoff, logout/back, blocked homepage and cold restart. Fixtures only.');
+  console.log('PASS: login-first launch, all seven portal selectors, five mobile widths, invalid/valid login, attendance tap-to-toggle, switching, keyboard, bulk undo, saved-record preservation, CSRF attendance save, PDF/CSV/Excel handoff, logout/back, blocked homepage and cold restart. Fixtures only.');
 } finally { await browser.close(); }

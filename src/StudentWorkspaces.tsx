@@ -1,6 +1,7 @@
 import {useEffect, useMemo, useState, type ReactNode} from 'react';
 import {ArrowLeft, ArrowRight, Check, CalendarDays} from 'lucide-react';
 import {api, today} from './api';
+import {mobileApp} from './mobile';
 import {schoolClasses, classKey, classLabel} from '../shared/student-register';
 import {canManageModule} from '../shared/portals';
 import './student-workspaces.css';
@@ -43,7 +44,7 @@ export function AttendanceWorkspace({user,staffAttendance}:{user:Row;staffAttend
   const byDate=useMemo(()=>{const map=new Map<string,Row[]>();for(const row of records)map.set(row.date,[...(map.get(row.date)||[]),row]);return map;},[records]);
   if(staff)return <><button className="small-button" onClick={()=>setStaff(false)}><ArrowLeft size={15}/> Student attendance</button>{staffAttendance}</>;
   return <section className="data-panel register-workspace">
-    <div className="rw-heading"><div><h2>{selected?`${selected} attendance`:'Class attendance'}</h2><p>Choose a class and date. Tap P (present), A (absent) or Leave, then save attendance.</p></div>{!['Student','Parent'].includes(user.role)&&<button className="small-button" onClick={()=>changeView(()=>setStaff(true))}>Staff / my attendance</button>}</div>
+    <div className="rw-heading"><div><h2>{selected?`${selected} attendance`:'Class attendance'}</h2><p>Choose a class and date. Tap P (present), A (absent) or Leave, then save attendance.{mobileApp&&' Tap a selected unsaved mark again to undo it.'}</p></div>{!['Student','Parent'].includes(user.role)&&<button className="small-button" onClick={()=>changeView(()=>setStaff(true))}>Staff / my attendance</button>}</div>
     {(rosterError||error)&&<p role="alert" className="error rw-pad">{rosterError||error} <button className="small-button" onClick={()=>setRevision(v=>v+1)}>Retry</button></p>}
     {rosterLoading?<p className="rw-pad" role="status">Loading class register…</p>:!selected?<ClassCards roster={roster} onSelect={name=>{setSelected(name);setSection('');setSearch('');}} purpose="attendance"/>:<>
       <div className="rw-controls"><button className="small-button" disabled={busy} onClick={()=>changeView(()=>setSelected(''))}><ArrowLeft size={14}/>All classes</button><label>Date<input type="date" aria-label="Class attendance date" max={today()} value={day} disabled={busy} onChange={e=>{const value=e.target.value;if(value&&value<=today())changeView(()=>setDay(value));}}/></label><button className="small-button" disabled={busy} onClick={()=>changeView(()=>setDay(today()))}>Today</button><label>Section<select aria-label="Attendance section" value={section} onChange={e=>setSection(e.target.value)}><option value="">All sections</option>{[...new Set(classRoster.map(s=>s.section).filter(Boolean))].map(name=><option key={name}>{name}</option>)}</select></label><label>Find student<input aria-label="Find attendance student" placeholder="Name, roll or admission no." value={search} onChange={e=>setSearch(e.target.value)}/></label></div>
@@ -56,7 +57,7 @@ export function AttendanceWorkspace({user,staffAttendance}:{user:Row;staffAttend
         return <tr key={student.id}><td>{student.details?.rollNumber||'—'}<small className="subtext">{student.admissionNo||'Admission pending'}</small></td><td><strong>{student.name}</strong></td><td>{student.section||'—'}</td><td>{manage?<fieldset className="rw-mark-options" disabled={busy}>
           <legend className="rw-visually-hidden">Attendance for {student.name}</legend>
           {[{value:'Present',short:'P',caption:'Present',tone:'present'},{value:'Absent',short:'A',caption:'Absent',tone:'absent'},{value:'Leave',short:'Leave',caption:'On leave',tone:'leave'}].map(option=><label key={option.value} className={`rw-mark-choice ${option.tone}`}>
-            <input type="radio" name={`attendance-${student.id}`} aria-label={option.value} value={option.value} checked={value===option.value} onChange={()=>setEdits(previous=>{const next={...previous};if(option.value===saved?.status)delete next[student.id];else next[student.id]=option.value;return next;})}/>
+            <input type={mobileApp?'checkbox':'radio'} name={`attendance-${student.id}`} aria-label={option.value} value={option.value} checked={value===option.value} onChange={()=>setEdits(previous=>{const next={...previous};if((mobileApp&&previous[student.id]===option.value)||option.value===saved?.status)delete next[student.id];else next[student.id]=option.value;return next;})}/>
             <span className="rw-mark-box"><Check size={13} className="rw-mark-check" aria-hidden="true"/><strong>{option.short}</strong><small>{option.caption}</small></span>
           </label>)}
           {value&&!['Present','Absent','Leave'].includes(value)&&<span className="rw-previous-mark">Recorded: {value}</span>}

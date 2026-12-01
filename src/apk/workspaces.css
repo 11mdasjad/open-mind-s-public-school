@@ -62,6 +62,7 @@
 .om-apk .modal :is(h2,h3) { line-height: 1.35; color: #183455; }
 .om-apk .modal :is(.form-error,.fo-error) { color: #9c342b; }
 .om-apk :is(.modal,.portal-content) input:is([type=checkbox],[type=radio]) { width: 20px; height: 20px; flex-shrink: 0; }
+.om-apk .register-workspace .rw-mark-choice input { width: 100%; height: 100%; min-height: 0; }
 .om-apk .portal-content :is(.table-scroll,.fo-table-scroll,.sp-table-scroll,.flow-table) { max-width: 100%; overflow-x: auto; }
 .om-apk .portal-content :is(.fo-nav,.sp-tabs,.activity-tabs) { max-width: 100%; overflow-x: auto; }
 .om-apk .portal-content :is(.sp-tabs,.activity-tabs) button { flex-shrink: 0; }
