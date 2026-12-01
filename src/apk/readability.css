@@ -117,6 +117,54 @@
 .om-apk .notification-preview-list small, .om-apk .notification-preview-heading > span { font-size: 12px; color: #475569; }
 .om-apk .notification-view-all, .om-apk .notification-mini-empty { font-size: 14px; color: #1755b8; }
 .om-apk .notification-badge { font-size: 11px; min-width: 20px; height: 20px; background: #1755b8; }
+
+/* Reports: full-width touch targets and readable document controls. */
+.om-apk .portal-shell .reports-grid {
+  grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: start;
+}
+.om-apk .portal-shell .report-card {
+  min-width: 0; padding: 22px 20px; border-radius: 20px;
+}
+.om-apk .portal-shell .report-card > svg {
+  width: 44px; height: 44px; padding: 9px; border-radius: 12px;
+  color: #1755b8; background: #edf4ff; stroke-width: 1.8;
+}
+.om-apk .portal-shell .report-card h3 {
+  margin-top: 16px; font-size: 21px; line-height: 1.35; font-weight: 700; color: #183455;
+}
+.om-apk .portal-shell .report-card p {
+  margin: 12px 0 18px; font-size: 14px; line-height: 1.65; color: #475569;
+}
+.om-apk .portal-shell .report-card select {
+  min-height: 52px; font-size: 16px; line-height: 1.5; color: #183455;
+  border: 1px solid #94a9c4; border-radius: 12px; padding: 12px;
+  text-overflow: ellipsis; background: #fff;
+}
+.om-apk .portal-shell .report-card select:focus-visible {
+  outline: 3px solid #80b3ff; outline-offset: 2px; border-color: #1755b8;
+}
+.om-apk .portal-shell .report-card > div {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 18px;
+}
+.om-apk .portal-shell .report-card .small-button {
+  width: 100%; min-height: 50px; justify-content: flex-start; gap: 12px;
+  padding: 13px 16px; border: 1px solid #1755b8; border-radius: 12px;
+  background: #1755b8; color: #fff; font-size: 15px; line-height: 1.5;
+  font-weight: 600; white-space: normal; text-align: left;
+}
+.om-apk .portal-shell .report-card .small-button > svg { width: 20px; height: 20px; flex-shrink: 0; }
+.om-apk .portal-shell .report-card .small-button:disabled {
+  opacity: 1; background: #f1f5f9; color: #52647a; border-color: #cbd5e1; cursor: not-allowed;
+}
+.om-apk .portal-shell .report-card .small-button:not(:disabled):hover { background: #124493; }
+.om-apk .portal-shell .report-card .badge {
+  display: inline-flex; max-width: 100%; white-space: normal; padding: 9px 12px;
+  border-radius: 10px; font-size: 13px; line-height: 1.5; color: #1f6545; background: #e7f5ed;
+}
+.om-apk .portal-shell .report-card p:last-child { margin-bottom: 0; }
+@media (min-width: 760px) {
+  .om-apk .portal-shell .reports-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 359px) {
   .om-apk .portal-shell .portal-header { padding: 8px; gap: 4px; }
   .om-apk .portal-header-right { gap: 0; }

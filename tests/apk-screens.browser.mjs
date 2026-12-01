@@ -26,6 +26,7 @@ try{
    const file=path.join('dist-mobile',p==='/'?'index.html':p),type={'.html':'text/html','.js':'application/javascript','.css':'text/css','.jpeg':'image/jpeg','.svg':'image/svg+xml'}[path.extname(file)];
    try{return route.fulfill({body:await readFile(file),contentType:type||'application/octet-stream'});}catch{return route.fulfill({status:404,body:'Missing asset'});}
   }
+  if(/^\/api\/reports\/(student|idcard|reportcard)\/s1$/.test(p))return route.fulfill({body:Buffer.from('%PDF-1.4\nfixture'),headers:{'content-type':'application/pdf'}});
   calls.push(p);if(expire&&!p.startsWith('/api/auth/'))return route.fulfill({status:401,json:{error:'Sign in required.'}});
   let json=[];
   if(req.method()!=='GET'){mutations.push(p);assert.equal(req.headers()['x-school-request'],'1');if(!p.startsWith('/api/auth/'))assert.equal(req.headers()['x-csrf-token'],'test-csrf');}
@@ -76,6 +77,28 @@ try{
  await go('overview','teacher');await page.screenshot({path:'test-results/apk-teacher-home.png',fullPage:true});
  await login('admin');for(const key of ['management','reports','notifications','profile','students','employees','academics','attendance','homework','exams','fees','feeStructures','fee-history','leave','approvals','analytics'])await go(key,'admin');
 
+ await go('reports','admin');
+ const studentPicker=page.getByRole('combobox',{name:'Select student for report'});
+ for(const name of ['Student profile','ID card','Report card'])await expect(page.getByRole('button',{name,exact:true})).toBeDisabled();
+ for(const width of [320,360,390,430]){
+  await page.setViewportSize({width,height:844});await page.evaluate(()=>window.scrollTo(0,0));
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`Reports fits ${width}px`);
+  const sizes=await page.evaluate(()=>Array.from(document.querySelectorAll('.report-card p,.report-card select,.report-card button')).map(el=>({font:parseFloat(getComputedStyle(el).fontSize),height:el.getBoundingClientRect().height,control:el.matches('select,button')})));
+  assert.ok(sizes.every(s=>s.font>=14&&(!s.control||s.height>=48)),`Reports readable touch targets at ${width}px`);
+ }
+ await page.setViewportSize({width:390,height:844});
+ await page.screenshot({path:'test-results/apk-reports-unselected.png'});
+ await studentPicker.selectOption('s1');
+ const downloadsBefore=await page.evaluate(()=>window.savedFiles.length);
+ for(const [i,name]of ['Student profile','ID card','Report card'].entries()){
+  const button=page.getByRole('button',{name,exact:true});await expect(button).toBeEnabled();await button.click();
+  await expect.poll(()=>page.evaluate(()=>window.savedFiles.length)).toBe(downloadsBefore+i+1);
+ }
+ assert.deepEqual(await page.evaluate(n=>window.savedFiles.slice(n).map(f=>f.name),downloadsBefore),['student.pdf','idcard.pdf','reportcard.pdf']);
+ await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:'test-results/apk-reports-selected.png'});
+ await page.locator('.report-card').last().evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ await page.screenshot({path:'test-results/apk-reports-export.png'});
  await go('notifications','admin');
  await expect(page.getByRole('button',{name:'Refresh notifications'})).toBeEnabled();
  for(const width of [320,360,390,430]){
@@ -119,5 +142,5 @@ try{
  await context.setOffline(true);await expect(page.getByRole('button',{name:'Sign in as student'})).toBeDisabled();await expect(page.getByRole('status').filter({hasText:'offline'})).toBeVisible();await context.setOffline(false);
  await page.locator('[name=identifier]').fill('remembered@example.invalid');await page.locator('[name=password]').fill('never-store-this-password');await page.getByLabel('Remember me',{exact:true}).check();await page.getByRole('button',{name:'Sign in as student'}).click();await expect(page).toHaveURL(/#\/student\/overview$/);await page.reload();await expect(page.locator('[name=identifier]')).toHaveValue('remembered@example.invalid');await expect(page.locator('[name=password]')).toHaveValue('');assert.equal(await page.evaluate(()=>JSON.stringify(localStorage).includes('never-store-this-password')),false);
  assert.deepEqual(errors,[]);assert.ok(mutations.includes('/api/records/homework'));assert.ok(mutations.includes('/api/records/submissions'));assert.ok(mutations.includes('/api/records/submissions/sub1/feedback'));
- console.log('PASS: student/teacher/admin screen coverage, role tabs, homework creation/submission/review, retry, session expiry, offline login, remember-username-only, removed preview routes, and readable notification/header layouts at four phone widths.');
+ console.log('PASS: student/teacher/admin screen coverage, role tabs, homework creation/submission/review, retry, session expiry, offline login, remember-username-only, removed preview routes, readable notification/header/report layouts at four phone widths, and all three report PDF downloads.');
 }catch(error){if(page){await page.screenshot({path:'test-results/apk-screens-failure.png',fullPage:true});console.error((await page.locator('body').ariaSnapshot()).slice(-7000));}throw error;}finally{await browser.close();}
