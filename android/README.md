@@ -1,4 +1,27 @@
-# Open Mind School APK 1.3.1
+# Open Mind School APK 1.4.1
+
+## Version 1.4.1 — Student list readability
+
+Class student lists now show a separate sequential S. No. column, continuing
+across pages. Attendance registers also show sequential numbering. Student names
+use larger, bold, near-black text; list text and headings are larger and darker.
+These are display changes; stored roll numbers and admission numbers stay intact.
+Version code 10 updates the existing app with the same school signing key.
+
+## Version 1.4.0 — People and Sharing
+
+This release bundles the deployed People and Sharing workspace in the Android
+app. Super Admin can generate and privately copy/download eight-digit teacher
+credentials, reset credentials, and assign teachers to actual class/section/session
+groups. Imported students with missing sections or sessions stay in explicit
+separate groups. Teacher attendance loads the server-scoped `/attendance/roster`;
+teachers without an assignment see an empty register.
+
+Version code 9 replaces 1.3.1 (code 8) using the same application ID and existing
+school release signing key. Install over the previous APK; do not uninstall it
+first. Website and APK share the existing live database and credentials. Future
+server/data updates apply immediately, while bundled screen changes require a
+new APK installation.
 
 This update modifies the existing Android APK only, following the user's latest
 instruction to keep working in the APK instead of starting a separate mobile
@@ -6,7 +29,7 @@ project. It retains the Android WebView package and existing backend; it is not
 a React Native/Expo rewrite and does not claim to be an EAS build.
 
 - Application ID: `in.openmindspublicschool.app`
-- Version: `1.3.1`, versionCode `8`
+- Version: `1.4.1`, versionCode `10`
 - Launcher icon: the original school logo, shared with the login screen, on a white adaptive background.
 - API origin: `https://www.openmindspublicschool.in`
 - Android 8+; signed with the same local release key as version 1.0.
@@ -47,7 +70,8 @@ features drawer and original portal menu preserve access to existing workflows.
 | --- | --- |
 | Role dashboards | `/dashboard`, `/portal-summary`, `/workspace-summary` |
 | Student/teacher profiles and management | `/students`, `/students/register`, `/employees`, student profile APIs |
-| Attendance marking/history | `/attendance`, `/attendance/register`, `/attendance/self`, scoped portal summary |
+| People and Sharing / class mapping | `/users/generate`, `/users/:id/generated-credentials`, `/users/class-mappings` |
+| Attendance marking/history | `/attendance/roster`, `/attendance`, `/attendance/register`, `/attendance/self`, scoped portal summary |
 | Classes/sections, homework, submissions, timetable | `/records/academics`, `/records/homework`, `/records/submissions`, `/records/timetable` |
 | Assignment review | Existing `/records/submissions/:id/feedback` workflow |
 | Exam schedule, marks, results and report cards | `/exams`, existing mark/approval routes and protected report PDFs |

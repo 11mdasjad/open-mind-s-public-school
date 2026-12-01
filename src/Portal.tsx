@@ -57,6 +57,7 @@ import {MemberDashboard,MemberProfile} from "./MemberDashboard";
 import { Brand, Modal } from "./App";
 import { modules, admins, roles, type Field } from "../shared/modules";
 import "./portal-theme.css";
+import "./student-roster.css";
 const FeeOffice=lazy(()=>import("./FeeOffice").then(m=>({default:m.FeeOffice})));
 const EmployeeDirectory=lazy(()=>import('./EmployeeDirectory').then(m=>({default:m.EmployeeDirectory})));
 const AdminDashboard=lazy(()=>import('./AdminDashboard').then(m=>({default:m.AdminDashboard})));
@@ -1780,9 +1781,10 @@ export function Portal({
                   {shown.length ? (
                     <>
                       <div className="table-scroll">
-                        <table>
+                        <table className={tab === 'students' ? 'student-roster-table' : undefined}>
                           <thead>
                             <tr>
+                              {tab === 'students' && <th scope="col" className="student-serial">S. No.</th>}
                               {columns().map((c) => (
                                 <th key={c.label}>{c.label}</th>
                               ))}
@@ -1790,8 +1792,9 @@ export function Portal({
                             </tr>
                           </thead>
                           <tbody>
-                            {shown.map((r) => (
+                            {shown.map((r, index) => (
                               <tr key={r.id}>
+                                {tab === 'students' && <td className="student-serial">{(currentPage - 1) * pageSize + index + 1}</td>}
                                 {columns().map((c) => (
                                   <td key={c.label}>{c.render(r)}</td>
                                 ))}

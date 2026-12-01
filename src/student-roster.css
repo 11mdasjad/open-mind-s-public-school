@@ -1,0 +1,44 @@
+/* Shared student lists in the website and bundled Android portal. */
+.portal-shell .table-scroll table.student-roster-table th {
+  color: #171717;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.portal-shell .table-scroll table.student-roster-table td {
+  color: #171717;
+  font-size: 1rem;
+  line-height: 1.6;
+  padding-top: 18px;
+  padding-bottom: 18px;
+}
+.portal-shell .table-scroll table.student-roster-table .person-cell strong,
+.portal-shell .table-scroll table.student-roster-table strong.student-roster-name {
+  display: block;
+  color: #111111;
+  font-size: 1.125rem;
+  font-weight: 800;
+  line-height: 1.5;
+  min-width: 150px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.portal-shell .table-scroll table.student-roster-table .person-cell small,
+.portal-shell .table-scroll table.student-roster-table .subtext {
+  color: #404040;
+  font-size: .875rem;
+  line-height: 1.5;
+}
+.portal-shell .table-scroll table.student-roster-table .student-serial {
+  width: 64px;
+  min-width: 64px;
+  text-align: center;
+  color: #111111;
+  font-size: 1rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.portal-shell .table-scroll table.student-roster-table .student-name-link {
+  min-height: 44px;
+}
