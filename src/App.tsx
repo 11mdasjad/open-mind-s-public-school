@@ -363,9 +363,9 @@ export function App() {
                 Enquire about admissions <ArrowUpRight size={20} />
               </button>
             </section>
-            <footer>
+            <footer className="school-footer">
               <div className="footer-main">
-                <div>
+                <div className="footer-brand">
                   <Brand />
                   <p>
                     Curious minds. Kind hearts.
@@ -373,28 +373,26 @@ export function App() {
                     Confident futures.
                   </p>
                 </div>
-                <div>
-                  <span className="eyebrow">EXPLORE</span>
+                <nav className="footer-links" aria-label="Explore our school">
+                  <h2 className="footer-heading">Explore</h2>
                   <a href="#/about">Our school</a>
                   <a href="#/academics">Academics</a>
                   <a href="#/facilities">School life</a>
                   <a href="#/gallery">Gallery</a>
-                </div>
-                <div>
-                  <span className="eyebrow">CONNECT</span>
+                </nav>
+                <nav className="footer-links" aria-label="Connect with our school">
+                  <h2 className="footer-heading">Connect</h2>
                   <a href="#/admissions">Admissions</a>
                   <a href="#/contact">Contact us</a>
                   <a href="#/careers">Careers</a>
                   <a href="#/downloads">Downloads</a>
-                </div>
-                <div>
-                  <span className="eyebrow">YOUR SCHOOL, CONNECTED</span>
+                </nav>
+                <div className="footer-portal">
+                  <h2 className="footer-heading">Your school, connected</h2>
                   <p>
-                    One place for students, families
-                    <br />
-                    and our school team.
+                    One place for students, families and our school team.
                   </p>
-                  <button className="underlined-link" onClick={portal}>
+                  <button className="footer-portal-button" onClick={portal}>
                     Enter school portal <ArrowUpRight size={16} />
                   </button>
                 </div>
@@ -403,11 +401,10 @@ export function App() {
                 <span>
                   © {new Date().getFullYear()} Open Mind's Public School
                 </span>
-                <span>
+                <nav className="footer-legal" aria-label="Legal information">
                   <a href="#/privacy">Privacy</a>
                   <a href="#/terms">Terms of use</a>
-                  <span>Made for curious minds.</span>
-                </span>
+                </nav>
               </div>
             </footer>
           </div>

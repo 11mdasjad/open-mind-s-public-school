@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import "./styles.css";
 import "./home-theme.css";
+import './footer.css';
 import './mobile.css';
 import { initializeMobileApp } from './mobile';
 initializeMobileApp();
