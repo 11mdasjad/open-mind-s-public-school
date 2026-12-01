@@ -1,0 +1,84 @@
+# Open Mind School APK 1.2
+
+This update modifies the existing Android APK only, following the user's latest
+instruction to keep working in the APK instead of starting a separate mobile
+project. It retains the Android WebView package and existing backend; it is not
+a React Native/Expo rewrite and does not claim to be an EAS build.
+
+- Application ID: `in.openmindspublicschool.app`
+- Version: `1.2.0`, versionCode `3`
+- API origin: `https://www.openmindspublicschool.in`
+- Android 8+; signed with the same local release key as version 1.0.
+- Dedicated frontend entry: `index.apk.html` → `src/apk/main.tsx`.
+- The public website entry and backend files are unchanged by this update.
+
+## Experience
+
+Every cold launch opens login. Password visibility, loading/error states,
+administrator-assisted password recovery, activation links and the existing
+CSRF/session login are supported. Remember me stores the identifier only, never
+a password or session token in browser storage. Expired sessions return to login.
+
+Student tabs: Home / Study / Schedule / Results / Profile.
+Teacher tabs: Home / Classes / Attendance / Tasks / Profile.
+Admin and operational staff tabs: Home / Management / Reports / Notifications /
+Profile. Other staff roles retain their assigned server permissions. The All
+features drawer and original portal menu preserve access to existing workflows.
+
+## Integration coverage
+
+| Screens | Existing backend used |
+| --- | --- |
+| Role dashboards | `/dashboard`, `/portal-summary`, `/workspace-summary` |
+| Student/teacher profiles and management | `/students`, `/students/register`, `/employees`, student profile APIs |
+| Attendance marking/history | `/attendance`, `/attendance/register`, `/attendance/self`, scoped portal summary |
+| Classes/sections, homework, submissions, timetable | `/records/academics`, `/records/homework`, `/records/submissions`, `/records/timetable` |
+| Assignment review | Existing `/records/submissions/:id/feedback` workflow |
+| Exam schedule, marks, results and report cards | `/exams`, existing mark/approval routes and protected report PDFs |
+| Fees, breakdown, history, receipts and management | Existing fee-office screens, `/fees`, protected receipts and fee documents |
+| Online payment | Existing Razorpay order and server verification flow, only when enabled by the server |
+| Notices, notifications, leave, approvals | Existing records, notification feed and approval workflow routes |
+| Library and events | Existing scoped `/records/:module` routes |
+| Reports and settings | Existing report, school-settings and account password routes |
+
+PDF, CSV and Excel downloads still use Android's system Save dialog. Uploads
+use the Android file picker. Website fees and school records are never simulated
+as saved or paid by the live APK UI. Failed reads show retry; mutations are not
+queued offline or silently retried. Draft/cancelled invoices are excluded from
+the additional fee-history summary.
+
+## Live school systems only
+
+There are no demo accounts, sample-data modules, preview routes or disconnected
+feature placeholders. Login uses the same seven portal choices as the website.
+All school data comes from the existing authenticated APIs; server permissions
+and existing school workflows remain authoritative. The APK changes presentation
+and navigation only. The website and backend are not modified.
+
+## Build and checks
+
+From the repository root, with JDK 17 and Android SDK 35 configured:
+
+```sh
+npm run android:prepare
+cd android
+./gradlew assembleRelease lintRelease
+```
+
+Do not replace the existing `keystore/school-release.jks` or `signing.properties`.
+Both are private and ignored by Git. They must be preserved for installable
+updates. The APK is at `app/build/outputs/apk/release/app-release.apk`.
+
+Browser verification, using local fixtures and no writes to school data:
+
+```sh
+node tests/android.browser.mjs
+node tests/apk-screens.browser.mjs
+```
+
+These checks cover login, mobile widths, the original attendance/exports,
+role navigation, new screens, homework creation/submission/review, offline
+login, session expiry, retries and rejection of removed preview routes. They do not
+replace physical-device checks for installation, keyboard, native file dialogs,
+assistive technology or real payment-app returns. No live-account workflow has
+been tested without a designated school test account.

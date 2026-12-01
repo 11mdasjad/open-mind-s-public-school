@@ -83,6 +83,11 @@ public class MainActivity extends Activity {
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
+                if (sameOrigin(uri) && "/contact".equals(uri.getFragment())) {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)); }
+                    catch (Exception error) { toast("No browser is available to open the school's contact page."); }
+                    return true;
+                }
                 if (sameOrigin(uri)) return false;
                 if (!request.isForMainFrame()) return false;
                 String scheme = uri.getScheme();

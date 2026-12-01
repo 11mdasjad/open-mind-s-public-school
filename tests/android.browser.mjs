@@ -60,7 +60,7 @@ try {
   for (const [label,kind] of [['Principal','principal'],['Teacher','teacher'],['HR','hr'],['Fees & Accounts','accounts'],['Student','student'],['Employee','employee'],['Super Admin','admin']]) {
     await page.getByRole('link',{name:label,exact:true}).click();
     await expect(page).toHaveURL(new RegExp(`#/login/${kind}$`));
-    await expect(page.getByRole('button',{name:`Sign in as ${label.toLowerCase()}`,exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:`Sign in as ${kind==='admin'?'super admin':label.toLowerCase()}`,exact:true})).toBeVisible();
   }
   await page.setViewportSize({width:390,height:844});
   await page.screenshot({path:'test-results/android-login.png',fullPage:true});
@@ -71,10 +71,14 @@ try {
   rejectLogin = false;
   await page.getByRole('button',{name:'Sign in as super admin'}).click();
   await expect(page).toHaveURL(/#\/admin\/overview$/);
-  await expect(page.locator('.admin-dashboard-v2')).toBeVisible();
+  await expect(page.locator('.apk-hero')).toBeVisible();
   await page.evaluate(() => location.hash = '/admin/attendance');
   await page.getByRole('button',{name:'Nursery attendance, 1 students'}).click();
   await page.getByRole('group',{name:'Attendance for Test Student',exact:true}).getByRole('radio',{name:'Present',exact:true}).check();
+  page.once('dialog',dialog=>dialog.dismiss());
+  await page.getByRole('navigation',{name:'Main app navigation'}).getByRole('button',{name:'Home',exact:true}).click();
+  await expect(page).toHaveURL(/#\/admin\/attendance$/);
+  await expect(page.getByRole('group',{name:'Attendance for Test Student',exact:true}).getByRole('radio',{name:'Present',exact:true})).toBeChecked();
   await page.getByRole('button',{name:'Save attendance',exact:true}).click();
   await expect(page.locator('.sp-notice')).toContainText('Attendance saved');
   assert.equal(marks[0].status, 'Present');

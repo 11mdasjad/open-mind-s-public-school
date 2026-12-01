@@ -1,0 +1,12 @@
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import '../styles.css';
+import '../portal-theme.css';
+import {initializeMobileApp} from '../mobile';
+import {installApkNetworkHandling} from './service';
+import {ApkApp} from './App';
+import './theme.css';
+initializeMobileApp();
+document.documentElement.classList.add('om-apk');
+installApkNetworkHandling();
+createRoot(document.getElementById('root')!).render(<React.StrictMode><ApkApp/></React.StrictMode>);
