@@ -33,7 +33,7 @@ try {
       else if (p === '/api/school-settings') json = {academicSession:'2026–2027'};
       else if (p === '/api/integrations') json = {};
       else if (p.includes('notifications')) json = {rows:[],recent:[],unread:0,total:0};
-      else if (p === '/api/students/register') json = roster;
+      else if ((p === '/api/students/register' || p === '/api/attendance/roster')) json = roster;
       else if (p === '/api/employees') json = [{id:'e1',name:'Test Employee',employeeNo:'EMP-TEST',department:'Teaching',designation:'Teacher',email:'employee@example.invalid'}];
       else if (p === '/api/attendance/register') json = {records:marks,month:url.searchParams.get('month')};
       else if (p === '/api/attendance' && request.method() === 'POST') {

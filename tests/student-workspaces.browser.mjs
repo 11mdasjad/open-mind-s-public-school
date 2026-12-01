@@ -13,7 +13,7 @@ try{
     if(p==='/api/auth/me')data={user:{id:'admin',name:'Preview Admin',role:'Super Admin'}};
     else if(p==='/api/setup')data={required:false};
     else if(p==='/api/public')data={pages:{},settings:{}};
-    else if(p==='/api/students/register')data=roster;
+    else if((p==='/api/students/register'||p==='/api/attendance/roster'))data=roster;
     else if(p==='/api/school-settings')data={academicSession:'2026–2027'};
     else if(p==='/api/fees/schedule')data={session:'2026–2027',tuition:[{id:'t1',className:'Nursery',amount:350},{id:'t7',className:'Class 7',amount:400}],transport:[{route:'Jalalpur',amount:300},{route:'Lakri',amount:800}]};
     else if(p==='/api/integrations')data={};

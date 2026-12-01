@@ -43,7 +43,7 @@ try{
   else if(p.startsWith('/api/fees/office/reports/'))json={rows:[]};
   else if(p==='/api/integrations')json={payments:false};
   else if(p.startsWith('/api/notifications'))json={rows:[],recent:[],unread:0,total:0,all:0,page:1,asOf:new Date().toISOString()};
-  else if(p==='/api/students'||p==='/api/students/register')json=[student];
+  else if(p==='/api/students'||(p==='/api/students/register'||p==='/api/attendance/roster'))json=[student];
   else if(p==='/api/employees'||p==='/api/directory')json=[employee];
   else if(p==='/api/fees')json=[invoice];
   else if(p==='/api/fees/office/state')json={session:'2026–2027',sessions:['2026–2027'],students:[{...student,assignment:{transportRequired:false,route:'',extraKeys:[],discountKeys:[]}}],invoices:[invoice],collections:[],current:[],versions:[],assignments:[],actors:{},pendingLegacy:[],batches:[],followups:[],permissions:{manage:true,collect:true,approve:true,configure:true},integrations:{gateway:false},initialized:true};
