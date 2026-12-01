@@ -75,6 +75,33 @@ try{
  await go('submissions','teacher');await page.getByRole('button',{name:'Review work',exact:true}).click();await page.getByLabel('Score (out of 100)',{exact:true}).fill('85');await page.getByLabel('Feedback',{exact:true}).fill('Test feedback');await page.getByRole('dialog').getByRole('button',{name:/Save/}).click();await expect(page.getByRole('dialog')).toHaveCount(0);assert.equal(submissions[0].data.score,85);
  await go('overview','teacher');await page.screenshot({path:'test-results/apk-teacher-home.png',fullPage:true});
  await login('admin');for(const key of ['management','reports','notifications','profile','students','employees','academics','attendance','homework','exams','fees','feeStructures','fee-history','leave','approvals','analytics'])await go(key,'admin');
+
+ await go('notifications','admin');
+ await expect(page.getByRole('button',{name:'Refresh notifications'})).toBeEnabled();
+ for(const width of [320,360,390,430]){
+  await page.setViewportSize({width,height:844});await page.evaluate(()=>window.scrollTo(0,0));
+  const layout=await page.evaluate(()=>{
+   const header=document.querySelector('.portal-header'),title=document.querySelector('.breadcrumbs strong'),bell=document.querySelector('.notification-bell');
+   const t=title.getBoundingClientRect(),h=header.getBoundingClientRect(),b=bell.getBoundingClientRect();
+   const sizes=Object.fromEntries(['.breadcrumbs strong','.breadcrumbs > span','.notification-hero p','.notification-inbox-heading p','.notification-overview small','.notification-tabs button','.apk-bottom-nav button span'].map(sel=>[sel,parseFloat(getComputedStyle(document.querySelector(sel)).fontSize)]));
+   return {overflow:document.documentElement.scrollWidth>innerWidth,inside:t.left>=0&&t.right<=b.left&&t.top>=h.top&&t.bottom<=h.bottom,sizes};
+  });
+  assert.equal(layout.overflow,false,`Notifications fits ${width}px`);assert.equal(layout.inside,true,`Header title stays visible at ${width}px`);
+  for(const [sel,size]of Object.entries(layout.sizes))assert.ok(size>=(sel.includes(' p')?14:12),`${sel} readable at ${width}px: ${size}`);
+  await expect(page.locator('.apk-all-features')).toHaveCount(0);
+  await page.getByRole('tab',{name:'Unread',exact:true}).click();
+  await expect(page.getByRole('tab',{name:'Unread',exact:true})).toHaveAttribute('aria-selected','true');
+  await page.getByRole('tab',{name:'All',exact:true}).click();
+  await page.evaluate(()=>window.scrollTo(0,0));
+  await page.screenshot({path:`test-results/apk-notifications-${width}.png`});
+ }
+ await page.setViewportSize({width:390,height:844});
+ await page.getByRole('button',{name:'Open navigation',exact:true}).click();
+ await expect(page.locator('.portal-sidebar')).toHaveClass(/open/);
+ await page.locator('.sidebar-scrim').click({position:{x:350,y:300}});
+ await page.locator('.notification-inbox').evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}));
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ await page.screenshot({path:'test-results/apk-notifications-inbox.png'});
  await go('overview','admin');await page.screenshot({path:'test-results/apk-admin-home.png',fullPage:true});
  failDashboard=true;await go('management','admin');await go('overview','admin');await expect(page.getByRole('alert')).toContainText('Test service temporarily unavailable');failDashboard=false;await page.getByRole('button',{name:'Try again',exact:true}).click();await expect(page.locator('.apk-metrics')).toBeVisible();
  expire=true;await go('settings','admin').catch(()=>{});await expect(page.locator('.apk-login')).toBeVisible();expire=false;
@@ -92,5 +119,5 @@ try{
  await context.setOffline(true);await expect(page.getByRole('button',{name:'Sign in as student'})).toBeDisabled();await expect(page.getByRole('status').filter({hasText:'offline'})).toBeVisible();await context.setOffline(false);
  await page.locator('[name=identifier]').fill('remembered@example.invalid');await page.locator('[name=password]').fill('never-store-this-password');await page.getByLabel('Remember me',{exact:true}).check();await page.getByRole('button',{name:'Sign in as student'}).click();await expect(page).toHaveURL(/#\/student\/overview$/);await page.reload();await expect(page.locator('[name=identifier]')).toHaveValue('remembered@example.invalid');await expect(page.locator('[name=password]')).toHaveValue('');assert.equal(await page.evaluate(()=>JSON.stringify(localStorage).includes('never-store-this-password')),false);
  assert.deepEqual(errors,[]);assert.ok(mutations.includes('/api/records/homework'));assert.ok(mutations.includes('/api/records/submissions'));assert.ok(mutations.includes('/api/records/submissions/sub1/feedback'));
- console.log('PASS: student/teacher/admin screen coverage, role tabs, homework creation/submission/review, retry, session expiry, offline login, remember-username-only and removed preview route protection.');
+ console.log('PASS: student/teacher/admin screen coverage, role tabs, homework creation/submission/review, retry, session expiry, offline login, remember-username-only, removed preview routes, and readable notification/header layouts at four phone widths.');
 }catch(error){if(page){await page.screenshot({path:'test-results/apk-screens-failure.png',fullPage:true});console.error((await page.locator('body').ariaSnapshot()).slice(-7000));}throw error;}finally{await browser.close();}
