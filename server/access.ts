@@ -6,15 +6,20 @@ export async function schoolSettings(){
  const stored=await db.configuration.findUnique({where:{id:'school-settings'}});
  return {name:"Open Mind's Public School",code:'',academicSession:`${new Date().getFullYear()}–${new Date().getFullYear()+1}`,email:'',phone:'',address:'',...(stored?.data as any||{})};
 }
-export async function effectiveAccess(user:any){
-  const assignment=await db.configuration.findUnique({where:{id:`user-access:${user.id}`}});
-  const roleId=(assignment?.data as any)?.roleId;
-  const profile=roleId?await db.configuration.findUnique({where:{id:`access-role:${roleId}`}}):null;
-  const data=profile?.data as any;
-  const permissions=permissionsForRole(user.role);
-  if(user.role!=='Super Admin'&&data?.baseRole===user.role)Object.assign(permissions,data.permissions);
-  return {permissions,accessRole:data?.baseRole===user.role?data.name:user.role,accessRoleId:data?.baseRole===user.role?roleId:null};
+// Batch recipient/directory access checks without caching permissions across requests.
+export async function effectiveAccessBatch(users:any[]){
+  const assignments=users.length?await db.configuration.findMany({where:{id:{in:users.map(user=>`user-access:${user.id}`)}}}):[];
+  const roleByUser=new Map(assignments.map(row=>[row.id.slice(12),(row.data as any)?.roleId]));
+  const roleIds=[...new Set([...roleByUser.values()].filter(Boolean))];
+  const profiles=roleIds.length?await db.configuration.findMany({where:{id:{in:roleIds.map(id=>`access-role:${id}`)}}}):[];
+  const profileById=new Map(profiles.map(row=>[row.id.slice(12),row.data as any]));
+  return new Map(users.map(user=>{
+    const roleId=roleByUser.get(user.id),data=profileById.get(roleId),permissions=permissionsForRole(user.role);
+    if(user.role!=='Super Admin'&&data?.baseRole===user.role)Object.assign(permissions,data.permissions);
+    return [user.id,{permissions,accessRole:data?.baseRole===user.role?data.name:user.role,accessRoleId:data?.baseRole===user.role?roleId:null}];
+  }));
 }
+export async function effectiveAccess(user:any){return (await effectiveAccessBatch([user])).get(user.id)!;}
 export function moduleForPath(path:string):string|null{
   const p=path.split('/').filter(Boolean),first=p[0];
   if(['auth','directory','integrations','portal-summary','portal-events'].includes(first))return null;

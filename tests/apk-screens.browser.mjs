@@ -69,6 +69,22 @@ try{
  await expect(page.getByRole('dialog')).toHaveCount(0);assert.equal(submissions[0].data.answer,'A test-only summary of chapter one.');
  await go('attendance-calendar','student');await page.screenshot({path:'test-results/apk-student-calendar.png',fullPage:true});
  await login('teacher');await expect(page.getByRole('navigation',{name:'Main app navigation'})).toContainText('HomeClassesAttendanceTasksProfile');
+ for(const screen of ['overview','classes','attendance','students']){
+  await go(screen,'teacher');
+  await page.getByRole('button',{name:'Open navigation',exact:true}).click();
+  await expect(page.locator('.portal-sidebar.open')).toBeVisible();
+  await expect.poll(()=>page.locator('.portal-sidebar.open').evaluate(el=>Math.round(el.getBoundingClientRect().left))).toBe(0);
+  await expect(page.locator('.apk-drawer')).toHaveCount(0);
+  await expect(page.locator('.portal-sidebar').getByRole('button',{name:'People and Sharing',exact:true})).toHaveCount(0);
+  const colour=await page.locator('.portal-sidebar').evaluate(el=>getComputedStyle(el).backgroundImage);
+  assert.ok(colour.includes('30, 97, 206'),'Every screen uses the same blue navigation');
+  await page.screenshot({path:`test-results/apk-blue-menu-${screen}.png`});
+  await page.keyboard.press('Escape');await expect(page.locator('.portal-sidebar.open')).toHaveCount(0);
+ }
+ await go('overview','teacher');await page.getByRole('button',{name:'Open navigation',exact:true}).click();
+ await page.locator('.portal-sidebar').getByRole('button',{name:'Attendance',exact:true}).click();
+ await expect(page).toHaveURL(/#\/teacher\/attendance$/);await expect(page.locator('.portal-sidebar.open')).toHaveCount(0);
+
  for(const key of ['classes','tasks','profile','students','academics','attendance','homework','submissions','timetable','exams','leave','notifications'])await go(key,'teacher');
  await go('homework','teacher');await page.getByRole('button',{name:'Add assignment',exact:true}).click();
  const form=page.getByRole('dialog');for(const [name,value]of [['Assignment title','New test homework'],['Class','Class 4'],['Section','A'],['Subject','English'],['Due date',day],['Instructions','Write a short paragraph.']])await form.getByLabel(name,{exact:true}).fill(value);
@@ -99,8 +115,10 @@ try{
  await page.locator('.report-card').last().evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
  await page.screenshot({path:'test-results/apk-reports-export.png'});
+ const beforeInbox=calls.length;
  await go('notifications','admin');
  await expect(page.getByRole('button',{name:'Refresh notifications'})).toBeEnabled();
+ assert.ok(!calls.slice(beforeInbox).some(call=>['/api/students','/api/directory','/api/integrations'].includes(call)),'Inbox does not download unrelated directories or payment settings');
  for(const width of [320,360,390,430]){
   await page.setViewportSize({width,height:844});await page.evaluate(()=>window.scrollTo(0,0));
   const layout=await page.evaluate(()=>{

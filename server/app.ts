@@ -23,12 +23,12 @@ import { registerExtensions } from "./extensions.js";
 import { validSignature, reconcilePayment } from "./payments.js";
 import { defaultGrades, gradeFor } from "./grades.js";
 import {portalForRole,portalKinds,defaultPermission,studentCreateRoles,studentArchiveRoles,studentEditRoles} from '../shared/portals.js';
-import {schoolSettings,effectiveAccess,moduleForPath,isDelegated,hasDelegatedRead,registerAccessRoutes} from './access.js';
+import {schoolSettings,effectiveAccess,effectiveAccessBatch,moduleForPath,isDelegated,hasDelegatedRead,registerAccessRoutes} from './access.js';
 import {registerMemberRoutes} from './members.js';
 import {registerWorkflowRoutes} from './workflow.js';
 import {activityMiddleware,registerActivityRoutes} from './activity.js';
 import {registerStudentProfiles} from './student-profiles.js';
-import {allowedDraftStudents, invoiceScope} from './student-register.js';
+import {allowedDraftStudents, invoiceScope, teacherAssignments, matchesAssignment} from './student-register.js';
 import {classKey} from '../shared/student-register.js';
 import {readFeeSchedule} from './fee-schedule.js';
 
@@ -405,6 +405,11 @@ const studentScope = (req: Request): any =>
     : req.account.role === "Parent"
       ? { parentId: req.account.id }
       : {};
+async function listUsersWithAccess(){
+  const users=await db.user.findMany({where:{role:{not:'Parent'}},orderBy:{createdAt:'desc'}});
+  const access=await effectiveAccessBatch(users);
+  return users.map(user=>safeUser({...user,...access.get(user.id)}));
+}
 async function queryAllowedStudents(req: Request) {
   if(req.account.permissions?.students==='none')return [];
   if (
@@ -416,16 +421,12 @@ async function queryAllowedStudents(req: Request) {
   )
     return db.student.findMany({ where: { archived: false } });
   if (["Teacher", "Class Teacher"].includes(req.account.role)) {
-    const e = await db.employee.findUnique({
-      where: { userId: req.account.id },
-    });
-    const classes = await db.entry.findMany({
-      where: { module: "academics", archived: false },
-    });
-    const scopes = classes
-      .filter((c) => (c.data as any).teacherId === e?.id)
-      .map((c) => ({ className: c.title, section: (c.data as any).section, session:(c.data as any).session }));
-    const created=await db.auditLog.findMany({where:{actorId:req.account.id,action:'create',entity:'student'},select:{entityId:true}});
+    const [classes,created]=await Promise.all([
+      teacherAssignments(req),
+      db.auditLog.findMany({where:{actorId:req.account.id,action:'create',entity:'student'},select:{entityId:true}}),
+    ]);
+    const scopes=classes.map(c=>({className:c.title,section:String(c.data.section||'').trim(),session:String(c.data.session||'').trim()}));
+    if(!scopes.length&&!created.length)return [];
     return db.student.findMany({where:{archived:false,OR:[...scopes,{id:{in:created.map(r=>r.entityId)}}]}});
   }
   if (["Student", "Parent"].includes(req.account.role))
@@ -441,11 +442,8 @@ function allowedStudents(req: Request): ReturnType<typeof queryAllowedStudents> 
 async function attendanceStudents(req: Request) {
   const [registered,drafts]=await Promise.all([allowedStudents(req),allowedDraftStudents(req)]);
   if(!['Teacher','Class Teacher'].includes(req.account.role))return {registered,drafts};
-  const employee=await db.employee.findFirst({where:{userId:req.account.id,archived:false}});
-  if(!employee)return {registered:[],drafts:[]};
-  const classes=await db.entry.findMany({where:{module:'academics',archived:false}});
-  const assigned=(student:any)=>classes.some(c=>{const d=c.data as any;return d.teacherId===employee.id&&classKey(c.title)===classKey(student.className)&&String(d.section||'').trim()===String(student.section||'').trim()&&String(d.session||'').trim()===String(student.session||'').trim();});
-  return {registered:registered.filter(assigned),drafts:drafts.filter(assigned)};
+  const classes=await teacherAssignments(req);
+  return {registered:registered.filter(student=>matchesAssignment(student,classes)),drafts:drafts.filter(student=>matchesAssignment(student,classes))};
 }
 async function requireStudent(req: Request, studentId: string | null) {
   if (!(await allowedStudents(req)).some((s) => s.id === studentId) && !(await allowedDraftStudents(req)).some(s=>s.id===studentId))
@@ -495,7 +493,7 @@ router.get(
   wrap(async (req, res) => {
     permit(req, admins);
     res.json(
-      await Promise.all((await db.user.findMany({where:{role:{not:'Parent'}}, orderBy: { createdAt: "desc" } })).map(async u=>safeUser({...u,...await effectiveAccess(u)}))),
+      await listUsersWithAccess(),
     );
   }),
 );
@@ -1128,29 +1126,14 @@ router.post(
       if (r.studentId && !registeredIds.has(r.studentId) && !draftIds.has(r.studentId)) fail(403,'Student is outside your authorised records.');
       if (r.employeeId) permit(req, [...admins, "HR Manager"]);
     }
-    await db.$transaction(
-      d.records.map((r) => {
-        const personKey = r.studentId || r.employeeId!;
-        return db.attendance.upsert({
-          where: {
-            personKey_date_period: {
-              personKey,
-              date: d.date,
-              period: d.period,
-            },
-          },
-          create: {
-            ...r,
-            studentId: r.studentId && draftIds.has(r.studentId) ? null : r.studentId,
-            personKey,
-            date: d.date,
-            period: d.period,
-            markedBy: req.account.id,
-          },
-          update: { status: r.status, markedBy: req.account.id },
-        });
-      }),
-    );
+    // One insert batch and at most five status updates, rather than an upsert per child.
+    // Keep the whole register atomic, and preserve existing IDs and check-in/out times.
+    const records=d.records.map(r=>({...r,studentId:r.studentId&&draftIds.has(r.studentId)?null:r.studentId,personKey:r.studentId||r.employeeId!,date:d.date,period:d.period,markedBy:req.account.id}));
+    const statuses=[...new Set(records.map(r=>r.status))].sort();
+    await db.$transaction([
+      db.attendance.createMany({data:records.sort((a,b)=>a.personKey.localeCompare(b.personKey)),skipDuplicates:true}),
+      ...statuses.map(status=>db.attendance.updateMany({where:{personKey:{in:records.filter(r=>r.status===status).map(r=>r.personKey)},date:d.date,period:d.period},data:{status,markedBy:req.account.id}})),
+    ]);
     await audit(req, "mark", "attendance", d.date);
     res.json({ ok: true });
   }),

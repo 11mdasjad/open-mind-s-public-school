@@ -32,99 +32,15 @@ import {
 } from "lucide-react";
 import { api } from "./api";
 import { appRoute, mobileApp } from './mobile';
-import { HomePage } from "./HomePage";
+const HomePage=lazy(()=>import("./HomePage").then(m=>({default:m.HomePage})));
 import {LoginPage} from "./LoginPage";
 import {isPortalRoute,portalHome,portalForRole,portalKinds,portalTab} from "../shared/portals";
 import { publicPages } from "../shared/modules";
 const Portal = lazy(() =>
   import("./Portal").then((m) => ({ default: m.Portal })),
 );
-export function Brand() {
-  return (
-    <a href="#/" className="brand">
-      <img className="school-logo" src="/images/school-logo.jpeg" alt="Open Mind's Public School logo" width={48} height={48} />
-      <span>
-        OPEN MIND'S<small>PUBLIC SCHOOL</small>
-      </span>
-    </a>
-  );
-}
-export function Modal({
-  title,
-  children,
-  onClose,
-  wide = false,
-}: {
-  title: string;
-  children: ReactNode;
-  onClose: () => void;
-  wide?: boolean;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const old = document.activeElement as HTMLElement;
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    ref.current?.focus();
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-      if (e.key === "Tab") {
-        const nodes = Array.from(
-          ref.current?.querySelectorAll<HTMLElement>(
-            'button,a[href],input,select,textarea,[tabindex="0"]',
-          ) || [],
-        ).filter((e) => !e.hasAttribute("disabled"));
-        const first = nodes[0],
-          last = nodes[nodes.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last?.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first?.focus();
-        }
-      }
-    };
-    document.addEventListener("keydown", key);
-    return () => {
-      document.body.style.overflow = overflow;
-      document.removeEventListener("keydown", key);
-      old?.focus();
-    };
-  }, []);
-  return (
-    <div
-      className="modal-backdrop"
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
-    >
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        ref={ref}
-        tabIndex={-1}
-        className={`modal ${wide ? "wide" : ""}`}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-      >
-        <div className="modal-heading">
-          <div>
-            <span className="eyebrow">OPEN MIND'S PUBLIC SCHOOL</span>
-            <h2>{title}</h2>
-          </div>
-          <button
-            className="icon-button"
-            aria-label="Close dialog"
-            onClick={onClose}
-          >
-            <X size={20} />
-          </button>
-        </div>
-        {children}
-      </motion.div>
-    </div>
-  );
-}
+import {Brand} from "./Brand";
+import {Modal} from "./Modal";
 export function App() {
   const [route, setRoute] = useState(appRoute(location.hash.slice(1)));
   const [content, setContent] = useState<any>({
@@ -148,9 +64,6 @@ export function App() {
     };
     window.addEventListener("hashchange", change);
     window.addEventListener("popstate", change);
-    if (!mobileApp) api("/public")
-      .then(setContent)
-      .catch(() => {});
     Promise.all([
       mobileApp ? Promise.resolve() : api("/setup").then(d=>setSetup(d.required)).catch(()=>{}),
       mobileApp ? Promise.resolve() : api("/auth/me").then(d=>setUser(d.user)).catch(()=>{})
@@ -164,7 +77,7 @@ export function App() {
     if(!user){location.hash=`/login/${portalKinds.includes(requested as any)?requested:'admin'}`;return;}
     if(requested!==portalForRole(user.role))location.hash=portalHome(user.role,requested==='portal'?portalTab(route):'overview');
   },[route,user,authReady]);
-  useEffect(()=>{if(!mobileApp&&!isPortalRoute(route))api('/public').then(setContent).catch(()=>{})},[route]);
+  useEffect(()=>{if(!mobileApp&&!isPortalRoute(route)&&!route.startsWith('/login')&&!route.startsWith('/activate/'))api('/public').then(setContent).catch(()=>{})},[route]);
   function portal(){location.hash=user?portalHome(user.role):'/login/admin';}
   const authRoute=route.startsWith('/login')||route==='/setup'||route.startsWith('/activate/');
   if((authRoute||isPortalRoute(route))&&!authReady&&!(mobileApp&&authRoute))return <div className="app-loading">Opening your school portal…</div>;
@@ -255,7 +168,7 @@ export function App() {
               </div>
             </header>
             {page === "home" ? (
-              <HomePage onAdmission={()=>setModal('admission')} onTour={()=>setModal('tour')} onPortal={portal} notices={content.notices}/>
+              <Suspense fallback={<div className="app-loading">Loading school website…</div>}><HomePage onAdmission={()=>setModal('admission')} onTour={()=>setModal('tour')} onPortal={portal} notices={content.notices}/></Suspense>
             ) : (
               <section className="inner-page section-padding">
                 <a className="back-link" href="#/">

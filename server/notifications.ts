@@ -1,16 +1,22 @@
 import {createHash} from 'node:crypto';
 import {z} from 'zod';
 import {db} from './db.js';
-import {effectiveAccess} from './access.js';
+import {effectiveAccessBatch} from './access.js';
 import {moduleCatalog} from '../shared/portals.js';
 const staffRoles=['Super Admin','School Admin','Principal','HR Manager'];
 const day=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
 const key=(event:string,userId:string)=>'notification-'+createHash('sha256').update(event+':'+userId).digest('hex');
+type Delivery={ids:string[];event:string;title:string;message:string;link:string;recordId?:string};
+async function deliverMany(deliveries:Delivery[]){
+  const ids=[...new Set(deliveries.flatMap(item=>item.ids))];
+  if(!ids.length)return;
+  const users=await db.user.findMany({where:{id:{in:ids},active:true,role:{not:'Parent'}},select:{id:true,role:true}});
+  const access=await effectiveAccessBatch(users),active=new Set(users.map(user=>user.id));
+  const data=deliveries.flatMap(item=>[...new Set(item.ids)].filter(id=>active.has(id)&&access.get(id)!.permissions.notifications!=='none'&&access.get(id)!.permissions[item.link]!=='none').map(id=>({id:key(item.event,id),module:'notifications',userId:id,title:item.title,status:'Unread',data:{message:item.message,link:item.link,...(item.recordId?{recordId:item.recordId}:{})}})));
+  if(data.length)await db.entry.createMany({skipDuplicates:true,data});
+}
 async function deliver(ids:string[],event:string,title:string,message:string,link:string,recordId?:string){
-  const users=await db.user.findMany({where:{id:{in:[...new Set(ids)]},active:true,role:{not:'Parent'}}});
-  const eligible=[];
-  for(const user of users){const access=await effectiveAccess(user);if(access.permissions.notifications!=='none'&&access.permissions[link]!=='none')eligible.push(user);}
-  if(eligible.length)await db.entry.createMany({skipDuplicates:true,data:eligible.map(user=>({id:key(event,user.id),module:'notifications',userId:user.id,title,status:'Unread',data:{message,link,...(recordId?{recordId}:{})}}))});
+  await deliverMany([{ids,event,title,message,link,recordId}]);
 }
 async function staff(roles=staffRoles){return (await db.user.findMany({where:{active:true,role:{in:roles}},select:{id:true}})).map(u=>u.id);}
 async function classMembers(className:string,section:string,session?:string){return db.student.findMany({where:{archived:false,className,section,...(session?{session}:{})},select:{userId:true}});}
@@ -36,7 +42,7 @@ export async function emitSchoolNotification(req:any,action:string,entity:string
       employeeIds.length?db.employee.findMany({where:{id:{in:employeeIds}},select:{id:true,userId:true}}):[],
     ]);
     const people=new Map([...students,...employees].map(person=>[person.id,person]));
-    for(const row of records){const person=people.get(row.studentId||row.employeeId);if(person)await deliver([person.userId],eventId+':'+person.id,'Attendance updated',`${req.body.date} · ${req.body.period||'Daily'} · ${row.status}`,'attendance');}return;
+    await deliverMany(records.flatMap((row:any)=>{const person=people.get(row.studentId||row.employeeId);return person?[{ids:[person.userId],event:eventId+':'+person.id,title:'Attendance updated',message:`${req.body.date} · ${req.body.period||'Daily'} · ${row.status}`,link:'attendance'}]:[];}));return;
   }
   const supported=['homework','submissions','submission','academics','timetable','events','leave','workReports','progress','loans','notices'];
   if(!supported.includes(entity)||action==='archive')return;
@@ -61,8 +67,7 @@ export async function emitSchoolNotification(req:any,action:string,entity:string
 async function syncNotices(account:any){
   if(account.permissions.notices==='none')return;
   const audience=account.role==='Student'?'Students':'Employees';
-  const notices=await db.entry.findMany({where:{module:'notices',archived:false,AND:[{data:{path:['audience'],equals:'Everyone'}},{data:{path:['publishDate'],lte:day()}}]},orderBy:{createdAt:'desc'},take:100});
-  const targeted=await db.entry.findMany({where:{module:'notices',archived:false,AND:[{data:{path:['audience'],equals:audience}},{data:{path:['publishDate'],lte:day()}}]},orderBy:{createdAt:'desc'},take:100});
+  const [notices,targeted]=await Promise.all(['Everyone',audience].map(group=>db.entry.findMany({where:{module:'notices',archived:false,AND:[{data:{path:['audience'],equals:group}},{data:{path:['publishDate'],lte:day()}}]},orderBy:{createdAt:'desc'},take:100})));
   const rows=[...notices,...targeted];
   if(rows.length)await db.entry.createMany({skipDuplicates:true,data:rows.map(row=>({id:key('notice:'+row.id+':'+row.updatedAt.toISOString(),account.id),module:'notifications',userId:account.id,title:row.title,status:'Unread',data:{message:String((row.data as any).body||'').slice(0,500),link:'notices',recordId:row.id}}))});
 }

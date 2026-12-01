@@ -5,6 +5,8 @@ import {createHash} from 'node:crypto';
 import {app} from '../server/app';
 import {db} from '../server/db';
 import {flushActivity} from '../server/activity';
+import {effectiveAccessBatch} from '../server/access';
+import {allowedDraftStudents,teacherAssignments} from '../server/student-register';
 import {schoolLoginEmail} from '../shared/people';
 
 test('People and Sharing: generation, access, duplicates, mapping and password rotation',async()=>{
@@ -59,6 +61,19 @@ test('People and Sharing: generation, access, duplicates, mapping and password r
     assert.equal((await request('/attendance','POST',{date:'2026-01-01',records:[{studentId:a.id,status:'Present'}]},teacher)).status,200);
     for(const student of [b,c])assert.equal((await request('/attendance','POST',{date:'2026-01-01',records:[{studentId:student.id,status:'Present'}]},teacher)).status,403);
     assert.equal((await request('/attendance/register?className=Class%201&month=2026-01','GET',undefined,teacher)).data.records.length,1);
+    const scopedRequest={account:{id:first.userId,role:'Class Teacher',permissions:{students:'view'}}};
+    assert.equal(teacherAssignments(scopedRequest),teacherAssignments(scopedRequest),'Parallel consumers share one mapping query per request');
+    assert.equal(allowedDraftStudents(scopedRequest),allowedDraftStudents(scopedRequest),'Parallel consumers share one draft query per request');
+    assert.deepEqual((await allowedDraftStudents(scopedRequest)).map(row=>row.id),[a.id]);
+    const accessUsers=created.data.credentials.map((credential:any)=>({id:credential.userId,role:credential.role}));
+    await db.configuration.create({data:{id:'access-role:batch-test',data:{name:'Limited teacher',baseRole:'Class Teacher',permissions:{notices:'none'}}}});
+    await db.configuration.create({data:{id:`user-access:${first.userId}`,data:{roleId:'batch-test'}}});
+    const batchAccess=await effectiveAccessBatch(accessUsers);
+    assert.equal(batchAccess.get(first.userId)?.permissions.notices,'none');
+    assert.notEqual(batchAccess.get(second.userId)?.permissions.notices,'none','Permission overrides remain recipient-specific');
+    await db.configuration.update({where:{id:'access-role:batch-test'},data:{data:{name:'Limited teacher',baseRole:'Class Teacher',permissions:{notices:'view'}}}});
+    assert.equal((await effectiveAccessBatch(accessUsers)).get(first.userId)?.permissions.notices,'view','Role changes apply to the next request');
+
     await db.entry.update({where:{id:mapping.data.id},data:{data:{...mapping.data.data,teacherId:(await db.employee.findUniqueOrThrow({where:{userId:second.userId}})).id}}});
     assert.deepEqual((await request('/attendance/roster','GET',undefined,teacher)).data,[]);
     assert.deepEqual((await request('/attendance','GET',undefined,teacher)).data,[]);
@@ -75,6 +90,20 @@ test('People and Sharing: generation, access, duplicates, mapping and password r
     assert.equal((await request('/attendance','POST',{date:'2026-01-01',records:[{studentId:unsectioned.id,status:'Present'}]},teacher)).status,200);
     const otherSession=await db.entry.create({data:{module:'studentDrafts',title:'Different session',data:{name:'Different session',className:'Nursery',section:'',session:'2026–2027'}}});
     assert.equal((await request('/attendance','POST',{date:'2026-01-01',records:[{studentId:otherSession.id,status:'Present'}]},teacher)).status,403);
+    const batchStudents=Array.from({length:120},(_,i)=>({id:`bulk-student-${i}`,module:'studentDrafts',title:`Bulk student ${i}`,data:{name:`Bulk student ${i}`,className:'Nursery',section:'',session:''}}));
+    await db.entry.createMany({data:batchStudents});
+    const statuses=['Present','Absent','Late','Half Day','Leave'];
+    const batch={date:'2026-01-04',records:batchStudents.map((row,i)=>({studentId:row.id,status:statuses[i%5]}))};
+    assert.equal((await request('/attendance','POST',batch,teacher)).status,200);
+    const saved=await db.attendance.findMany({where:{date:batch.date}});assert.equal(saved.length,120);
+    for(const row of saved)assert.equal(row.status,batch.records.find(item=>item.studentId===row.personKey)?.status);
+    const checkIn=new Date('2026-01-04T03:00:00Z');await db.attendance.update({where:{id:saved[0].id},data:{checkIn}});
+    assert.equal((await request('/attendance','POST',{...batch,records:batch.records.map(row=>({...row,status:'Present'}))},teacher)).status,200);
+    const resaved=await db.attendance.findMany({where:{date:batch.date}});assert.equal(resaved.length,120);assert.ok(resaved.every(row=>row.status==='Present'));
+    assert.deepEqual(new Set(resaved.map(row=>row.id)),new Set(saved.map(row=>row.id)),'Batch updates preserve record IDs');
+    assert.equal(resaved.find(row=>row.id===saved[0].id)?.checkIn?.toISOString(),checkIn.toISOString());
+    const invalidBatch=await request('/attendance','POST',{date:'2026-01-05',records:[{studentId:batchStudents[0].id,status:'Absent'},{employeeId:'nonexistent-employee',status:'Present'}]},admin);
+    assert.ok(invalidBatch.status>=400);assert.equal(await db.attendance.count({where:{date:'2026-01-05'}}),0,'A failed batch cannot partly save attendance');
     const studentLogin=await db.user.create({data:{email:'registered-student@openmind.in',name:'Registered student',role:'Student',passwordHash:await bcrypt.hash('Fixture Student 1234',4)}});
     const parent=await db.user.create({data:{email:'registered-parent@example.com',name:'Parent',role:'Parent',passwordHash:studentLogin.passwordHash}});
     const selfCreated=await db.student.create({data:{name:studentLogin.name,email:studentLogin.email,userId:studentLogin.id,parentId:parent.id,parentName:parent.name,parentEmail:parent.email,admissionNo:'TEST-SELF',dob:'2015-01-01',gender:'Female',className:'Class 9',section:'A',session:'2026–2027',phone:'1234567890',address:'Test',details:{}}});

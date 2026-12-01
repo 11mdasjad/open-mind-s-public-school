@@ -124,12 +124,17 @@ export function registerWorkflowRoutes(router:any,{wrap,fail,permit,audit,allowe
     res.json({date,studentCount:students.length,employeeCount:staff?employees.length:null,billed:financial?billed:null,collected:financial?collected:null,pending:financial?billed-collected:null,classes,departments,exams:exams.map(e=>({id:e.id,name:e.name,subject:e.subject,published:e.published,entries:e.marks.length,average:e.marks.length?Math.round(e.marks.reduce((n,m)=>n+m.score,0)/e.marks.length/e.maxMarks*100):null}))});
   }));
   router.get('/workspace-summary',wrap(async(req:any,res:any)=>{
-    const students=await allowedStudents(req),employee=await db.employee.findUnique({where:{userId:req.account.id}});const requests=req.account.permissions.approvals==='none'?[]:await approvalList(req);
-    const count=async(module:string)=>req.account.permissions[module]!=='none'?(await scopedEntries(req,module)).length:null;
-    const counts:Record<string,any>={students:students.length+(await allowedDraftStudents(req)).length};for(const m of ['progress','studentAssessments','employeeAssessments','appraisals','recruitment','workReports','schoolReports'])counts[m]=await count(m);
-    counts.pendingApprovals=requests.filter(r=>r.status==='Pending').length;counts.employees=req.account.permissions.employees!=='none'&&[...admins,'HR Manager'].includes(req.account.role)?await db.employee.count({where:{archived:false}}):null;
-    counts.paymentVerifications=req.account.permissions.paymentVerifications!=='none'?await db.entry.count({where:{module:'paymentVerifications',status:{in:['Draft','Pending']}}}):null;
-    const unread=await db.entry.count({where:{module:'notifications',userId:req.account.id,status:'Unread'}});
+    const modules=['progress','studentAssessments','employeeAssessments','appraisals','recruitment','workReports','schoolReports'];
+    const [students,drafts,employee,requests,moduleCounts,employeeCount,paymentCount,unread]=await Promise.all([
+      allowedStudents(req),allowedDraftStudents(req),
+      req.account.permissions.employees==='none'?null:db.employee.findUnique({where:{userId:req.account.id}}),
+      req.account.permissions.approvals==='none'?[]:approvalList(req),
+      Promise.all(modules.map(async module=>req.account.permissions[module]!=='none'?(await scopedEntries(req,module)).length:null)),
+      req.account.permissions.employees!=='none'&&[...admins,'HR Manager'].includes(req.account.role)?db.employee.count({where:{archived:false}}):null,
+      req.account.permissions.paymentVerifications!=='none'?db.entry.count({where:{module:'paymentVerifications',status:{in:['Draft','Pending']}}}):null,
+      db.entry.count({where:{module:'notifications',userId:req.account.id,status:'Unread'}}),
+    ]);
+    const counts:Record<string,any>={...Object.fromEntries(modules.map((module,i)=>[module,moduleCounts[i]])),students:students.length+drafts.length,pendingApprovals:requests.filter((r:any)=>r.status==='Pending').length,employees:employeeCount,paymentVerifications:paymentCount};
     res.json({kind:portalForRole(req.account.role),counts,employee:req.account.permissions.employees==='none'?null:employee,requests:requests.slice(0,5),unread});
   }));
 }

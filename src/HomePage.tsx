@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import {ArrowUpRight,ArrowRight,ChevronLeft,ChevronRight,BookOpen,Lightbulb,Mic,GraduationCap,Sparkles,Orbit,Rocket,Star,Check,Heart,Palette,Leaf,FlaskConical,Calculator,Users,ShieldCheck,Download,Play} from 'lucide-react';
-import {Modal} from './App';
+import {Modal} from './Modal';
 const resources=[
   {title:'The story explorer',tag:'READ & IMAGINE',color:'mint',icon:BookOpen,age:'Ages 6–10',intro:'Every good story starts with a little curiosity.',steps:['Choose a short story and read it together.','Who is the main character? Draw them and write three words about them.','Describe the beginning, middle and end in one sentence each.','Imagine a different ending. Write it or tell it to someone at home.']},
   {title:'A pocket of science',tag:'LOOK & DISCOVER',color:'peach',icon:FlaskConical,age:'Ages 7–12',intro:'Become an observer of the everyday world.',steps:['Look at three fallen leaves in a safe outdoor space with an adult.','Draw each leaf and label its colour, shape and texture.','What is the same? What is different? Make two lists.','Write one question you would like to ask your science teacher. Wash your hands when finished.']},

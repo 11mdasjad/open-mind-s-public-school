@@ -4,7 +4,7 @@ import {ResponsiveContainer,BarChart,Bar,XAxis,YAxis,CartesianGrid,Tooltip,PieCh
 import {api,today} from './api';
 import {checkout} from './payments';
 import {feeHeadBalances,schoolDate} from '../shared/fee-finance';
-import {Modal} from './App';
+import {Modal} from './Modal';
 import './fee-office.css';
 type Row=Record<string,any>;
 const money=(n:number)=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:2,maximumFractionDigits:2}).format((n||0)/100);
@@ -22,10 +22,11 @@ function FieldsForm({fields,initial,submit,label='Save'}:{fields:Field[];initial
 const options=(items:string[])=>items.map(value=>({value,label:value}));
 export function FeeOffice({user,initialPage='overview'}:{user:Row;initialPage?:string}){
  const [concessions,setConcessions]=useState<Row[]>([]);
- const [page,setPage]=useState(initialPage),[session,setSession]=useState(''),[data,setData]=useState<Row|null>(null),[revision,setRevision]=useState(0),[loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState(''),[modal,setModal]=useState<Row|null>(null),[selected,setSelected]=useState(''),[ledger,setLedger]=useState<Row|null>(null),[ledgerError,setLedgerError]=useState(''),[query,setQuery]=useState(''),[filters,setFilters]=useState({month:'',className:'',section:'',route:'',status:'',from:'',to:''}),[generation,setGeneration]=useState({period:today().slice(0,7),className:'',section:'',studentId:''}),[preview,setPreview]=useState<Row|null>(null),[busy,setBusy]=useState(false),[report,setReport]=useState('daily'),[reportRows,setReportRows]=useState<Row[]>([]),[reportError,setReportError]=useState('');
+ const [page,setPage]=useState(initialPage),[requestedSession,setSession]=useState(''),[data,setData]=useState<Row|null>(null),[revision,setRevision]=useState(0),[loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState(''),[modal,setModal]=useState<Row|null>(null),[selected,setSelected]=useState(''),[ledger,setLedger]=useState<Row|null>(null),[ledgerError,setLedgerError]=useState(''),[query,setQuery]=useState(''),[filters,setFilters]=useState({month:'',className:'',section:'',route:'',status:'',from:'',to:''}),[generation,setGeneration]=useState({period:today().slice(0,7),className:'',section:'',studentId:''}),[preview,setPreview]=useState<Row|null>(null),[busy,setBusy]=useState(false),[report,setReport]=useState('daily'),[reportRows,setReportRows]=useState<Row[]>([]),[reportError,setReportError]=useState('');
+ const session=requestedSession||data?.session||'';
  const refresh=()=>setRevision(n=>n+1);
  useEffect(()=>{setPage(initialPage);},[initialPage]);
- useEffect(()=>{let live=true;setLoading(true);setError('');api('/fees/office/state'+(session?'?'+new URLSearchParams({session}):'')).then(d=>{if(live){setData(d);if(!session)setSession(d.session);}}).catch(e=>{if(live)setError(e.message);}).finally(()=>{if(live)setLoading(false);});return()=>{live=false;};},[session,revision]);
+ useEffect(()=>{let live=true;setLoading(true);setError('');api('/fees/office/state'+(requestedSession?'?'+new URLSearchParams({session:requestedSession}):'')).then(d=>{if(live)setData(d);}).catch(e=>{if(live)setError(e.message);}).finally(()=>{if(live)setLoading(false);});return()=>{live=false;};},[requestedSession,revision]);
  useEffect(()=>{setPreview(null);},[generation,session]);
  useEffect(()=>{let live=true;setLedger(null);setLedgerError('');if(selected&&session)api(`/fees/office/ledger/${encodeURIComponent(selected)}?${new URLSearchParams({session})}`).then(d=>{if(live)setLedger(d);}).catch(e=>{if(live)setLedgerError(e.message);});return()=>{live=false;};},[selected,session,revision]);
  useEffect(()=>{if(page==='discounts')api('/fees/office/concessions').then(setConcessions).catch(e=>setError(e.message));},[page,revision]);

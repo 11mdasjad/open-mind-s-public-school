@@ -7,9 +7,10 @@ try{
   const page=await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'reduce'});page.setDefaultTimeout(12000);
   const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});
   const roster=[{id:'d1',name:'Nursery One',className:'Nursery',section:'A',session:'2026–2027',details:{rollNumber:'1'},isDraft:true},{id:'d2',name:'Nursery Two',className:'Nursery',section:'A',details:{rollNumber:'2'},isDraft:true},{id:'d3',name:'Class Seven Student',className:'Class 7',details:{rollNumber:'3'},isDraft:true}];
-  const attendance=[],invoices=[],pending=[];let reads=0,payments=0,failNextSave=false;
+  const attendance=[],invoices=[],pending=[];let reads=0,payments=0,feeStateReads=0,legacyFeeReads=0,failNextSave=false;
   await page.route('**/api/**',async route=>{
     const url=new URL(route.request().url()),p=url.pathname,method=route.request().method();let data=[];
+    if(p==='/api/fees'&&method==='GET')legacyFeeReads++;
     if(p==='/api/auth/me')data={user:{id:'admin',name:'Preview Admin',role:'Super Admin'}};
     else if(p==='/api/setup')data={required:false};
     else if(p==='/api/public')data={pages:{},settings:{}};
@@ -17,6 +18,9 @@ try{
     else if(p==='/api/school-settings')data={academicSession:'2026–2027'};
     else if(p==='/api/fees/schedule')data={session:'2026–2027',tuition:[{id:'t1',className:'Nursery',amount:350},{id:'t7',className:'Class 7',amount:400}],transport:[{route:'Jalalpur',amount:300},{route:'Lakri',amount:800}]};
     else if(p==='/api/integrations')data={};
+    else if(p==='/api/fees/office/state'){feeStateReads++;data={session:'2026–2027',sessions:['2026–2027'],students:roster.map(student=>({...student,assignment:{transportRequired:false,route:'',extraKeys:[],discountKeys:[]}})),invoices:[],collections:[],assignments:[],actors:[],current:[],versions:[],permissions:{manage:true},integrations:{gateway:false},initialized:true};}
+    else if(p.startsWith('/api/fees/office/ledger/'))data={entries:[],opening:0,closing:0};
+
     else if(p.includes('notifications'))data={rows:[],recent:[],unread:0,total:0};
     else if(p==='/api/attendance/register'){reads++;data={records:attendance.filter(r=>r.date.startsWith(url.searchParams.get('month'))),month:url.searchParams.get('month')};}
     else if(p==='/api/attendance'&&method==='POST'){
@@ -94,29 +98,18 @@ try{
   await page.screenshot({path:'test-results/class-attendance-mobile.png',fullPage:true});
   await page.setViewportSize({width:1440,height:1000});
   await page.goto('http://127.0.0.1:5173/#/admin/fees');
-  await page.getByRole('button',{name:'Nursery fees, 2 students'}).click();
-  await page.getByRole('button',{name:/Nursery One.*Monthly fees/}).click();
-  await page.getByLabel('Fee year').fill('2026');
-  await expect(page.locator('.fee-months button')).toHaveCount(12);
-  await page.getByRole('button',{name:'Fees for November 2026: Not assigned',exact:true}).click();
-  await expect(page.getByText('No fee assigned for November 2026. Set the fee amount before recording payment.')).toBeVisible();
-  await page.getByRole('button',{name:'Assign fee',exact:true}).click();
-  await expect(page.getByLabel('Fee amount (₹)',{exact:true})).toHaveValue('350');
-  await page.getByLabel('Fee type',{exact:true}).selectOption('transport');
-  await page.getByLabel('Student fee transport route',{exact:true}).selectOption('Lakri');
-  await expect(page.getByLabel('Fee amount (₹)',{exact:true})).toHaveValue('800');
-  await page.getByLabel('Fee type',{exact:true}).selectOption('custom');
-  await page.getByLabel('Fee description',{exact:true}).fill('Activity fee');
-  await page.getByLabel('Fee amount (₹)',{exact:true}).fill('1000');
-  await page.getByRole('button',{name:'Save fee',exact:true}).click();
-  await expect(page.locator('tbody .sp-badge')).toHaveText('Unpaid');
-  await page.getByRole('button',{name:'Add payment',exact:true}).click();
-  await page.getByRole('button',{name:'Submit payment',exact:true}).click();
-  await expect(page.locator('tbody .sp-badge')).toHaveText('Pending');assert.equal(payments,1);
-  await page.getByRole('button',{name:'All months',exact:true}).click();
-  await expect(page.getByRole('button',{name:'Fees for November 2026: Pending',exact:true})).toBeVisible();
+  // Fees now use FeeOffice; the former monthly-fee screen is no longer routed here.
+  const feeNav=page.getByRole('navigation',{name:'Fees and payments sections'});
+  await feeNav.getByRole('button',{name:'Student Fee Management',exact:true}).click();
+  await page.getByRole('button',{name:'Open fee profile',exact:true}).first().click();
+  await page.getByRole('button',{name:'Edit fee / transport assignment',exact:true}).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('dialog').getByLabel('Transport required')).not.toBeChecked();
+  await page.getByRole('button',{name:'Close dialog',exact:true}).click();
+  assert.equal(legacyFeeReads,0,'FeeOffice does not also download the unused legacy invoice list');
+  assert.equal(feeStateReads,1,'Resolving the default session does not fetch the fee state twice');
   await page.setViewportSize({width:390,height:844});
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  await page.screenshot({path:'test-results/monthly-fees-mobile.png',fullPage:true});
-  assert.deepEqual(errors,[]);console.log('Passed class selection, daily save/history, unsaved-change protection, imported students, monthly fee assignment, payments, and mobile layout.');
+  await page.screenshot({path:'test-results/fee-office-profile-mobile.png',fullPage:true});
+  assert.deepEqual(errors,[]);console.log('Passed class selection, daily save/history, unsaved-change protection, imported students, FeeOffice profile/dialog, one initial fee-state request, and mobile layout.');
 }finally{await browser.close();}

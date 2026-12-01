@@ -2,7 +2,7 @@ import { downloadFile } from './mobile';
 import {useEffect,useState} from 'react';
 import {Activity,ArrowUpRight,CheckCircle2,ChevronLeft,ChevronRight,Clock,Download,Filter,History,RefreshCw,Search,ShieldCheck,Users,XCircle} from 'lucide-react';
 import {api} from './api';
-import {Modal} from './App';
+import {Modal} from './Modal';
 import './activity.css';
 type Row=Record<string,any>;
 const date=(d:Date)=>d.toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});

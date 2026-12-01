@@ -231,3 +231,5 @@
   .portal-shell .student-record-sections { grid-template-columns: 1fr; }
   .portal-shell .student-record-sections dl { grid-template-columns: 1fr 1fr; }
 }
+
+.portal-sidebar .sidebar-close{position:absolute;right:10px;top:8px;display:flex;align-items:center;justify-content:center;width:36px;height:36px;border:0;background:transparent;color:white;cursor:pointer}

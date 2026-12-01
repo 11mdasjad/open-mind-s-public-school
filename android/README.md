@@ -1,4 +1,22 @@
-# Open Mind School APK 1.4.2
+# Open Mind School APK 1.5.0
+
+## Version 1.5.0 — Shared navigation and faster loading
+
+Every APK screen opens the same blue, role-scoped sidebar. The duplicate white
+All features drawer is removed. Calendar, results, receipts and help remain in
+More tools. Escape, close and backdrop dismissal preserve keyboard focus.
+
+Portal pages fetch only the directories they use. FeeOffice resolves the default
+session without a duplicate state request or an unused legacy invoice download. Navigation telemetry no longer
+breaks in-flight request deduplication. Shared Brand/Modal components no longer
+pull the public website into the APK. The backend reuses class assignments within
+a request, runs independent dashboard queries concurrently and batches recipient
+access checks and attendance notifications. Attendance saves use a single atomic
+batch with at most six write queries for up to 500 children, preserving record IDs
+and check-in/out times. Permissions and mapping are read
+fresh on each request; private records are not cached across users.
+
+Version code 12 uses the existing signing key for an in-place update.
 
 ## Version 1.4.2 — Roll number order
 
@@ -36,12 +54,12 @@ project. It retains the Android WebView package and existing backend; it is not
 a React Native/Expo rewrite and does not claim to be an EAS build.
 
 - Application ID: `in.openmindspublicschool.app`
-- Version: `1.4.2`, versionCode `11`
+- Version: `1.5.0`, versionCode `12`
 - Launcher icon: the original school logo, shared with the login screen, on a white adaptive background.
 - API origin: `https://www.openmindspublicschool.in`
 - Android 8+; signed with the same local release key as version 1.0.
 - Dedicated frontend entry: `index.apk.html` → `src/apk/main.tsx`.
-- The public website entry and backend files are unchanged by this update.
+- Website and APK share optimized API handlers; bundled UI changes require installing this APK.
 
 ## Experience
 

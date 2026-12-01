@@ -1,7 +1,12 @@
 let csrf = "";
 const inFlight = new Map<string, Promise<any>>();
 export function api(path: string, method = "GET", body?: any): Promise<any> {
-  if (method !== 'GET') { inFlight.clear(); return sendRequest(path, method, body); }
+  if (method !== 'GET') {
+    // Navigation telemetry changes no displayed records; keep concurrent reads deduplicated.
+    if(path==='/portal-events')return sendRequest(path,method,body);
+    inFlight.clear();
+    return sendRequest(path,method,body).finally(()=>inFlight.clear());
+  }
   const existing=inFlight.get(path);
   if(existing)return existing;
   const request=sendRequest(path,method,body).finally(()=>{if(inFlight.get(path)===request)inFlight.delete(path);});

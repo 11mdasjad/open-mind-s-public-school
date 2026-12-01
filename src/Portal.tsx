@@ -54,7 +54,8 @@ import {
 import { api, rupees, today } from "./api";
 import {canAccessModule,portalForRole,canManageModule,portalHome,portalNames,portalTab,studentCreateRoles,studentArchiveRoles,studentEditRoles} from "../shared/portals";
 import {MemberDashboard,MemberProfile} from "./MemberDashboard";
-import { Brand, Modal } from "./App";
+import {Modal} from "./Modal";
+import {PortalSidebar,portalNav as nav,portalLabel as labelFor,portalDisplayLabel} from "./PortalSidebar";
 import { modules, admins, roles, type Field } from "../shared/modules";
 import "./portal-theme.css";
 import "./student-roster.css";
@@ -239,71 +240,9 @@ const extraFields: Record<string, Field[]> = {
     },
   ],
 };
-const nav = [
-  {
-    group: "YOUR WORKSPACE",
-    items: [
-      ["overview", "Overview", LayoutDashboard],
-      ["admissions", "Admissions", GraduationCap],
-      ["students", "Students", Users],
-      ["employees", "Employees", BriefcaseBusiness],
-    ],
-  },
-  {
-    group: "LEARNING & CARE",
-    items: [
-      ["academics", "Academic setup", BookOpen],
-      ["timetable", "Timetable", CalendarDays],
-      ["attendance", "Attendance", ClipboardCheck],
-      ["exams", "Examinations", FileCheck],
-      ["homework", "Homework", NotebookPen],
-      ["submissions", "Submissions", FileText],
-      ["leave", "Leave requests", CalendarClock],
-      ["progress", "Student progress", NotebookPen],
-      ["studentAssessments", "Student assessments", GraduationCap],
-    ],
-  },
-  {
-    group: "SCHOOL OPERATIONS",
-    items: [
-      ["fees", "Fees & payments", Wallet],
-      ["feeStructures", "Fee structures", Receipt],
-      ["payroll", "HR & payroll", BriefcaseBusiness],
-      ["departments", "Departments", Users],
-      ["recruitment", "Recruitment & onboarding", Users],
-      ["appraisals", "Employee appraisals", FileCheck],
-      ["employeeAssessments", "Employee assessments", ClipboardCheck],
-      ["workReports", "Work reports", FileText],
-      ["paymentVerifications", "Payment verification", Wallet],
-      ["library", "Library", Library],
-      ["loans", "Book circulation", BookOpen],
-      ["events", "School calendar", CalendarDays],
-      ["notices", "Communication", Megaphone],
-    ],
-  },
-  {
-    group: "MANAGE",
-    items: [
-      ["reports", "Reports", BarChart3],
-      ["analytics", "Central reports & analytics", BarChart3],
-      ["schoolReports", "School reports", FileText],
-      ["approvals", "Approval workflow", ClipboardCheck],
-      ["notifications", "Notifications", Bell],
-      ["permissions", "Roles & permissions", ShieldCheck],
-      ["cms", "Website CMS", Globe],
-      ["users", "People and Sharing", ShieldCheck],
-      ["accessRequests", "Account recovery", ShieldCheck],
-      ["documents", "Documents", FileText],
-      ["audit", "Activity log", History],
-      ["settings", "Settings", Settings],
-    ],
-  },
-];
 function MapPinIcon(p: any) {
   return <Bus {...p} />;
 }
-const labelFor = (key: string) =>
-  (nav.flatMap((g) => g.items).find((i) => i[0] === key)?.[1] as string) || key;
 function pathFor(tab: string) {
   return modules[tab]
     ? `/records/${tab}`
@@ -376,7 +315,7 @@ export function Portal({
   const canManage=(key:string)=>canManageModule(user.role,key,user.permissions);
   const operational=["principal","teacher","hr","accounts"].includes(kind);
   const member=!isAdmin;
-  const displayLabel=(key:string)=>key==='overview'?`${portalNames[kind]} dashboard`:key==='students'&&family?(user.role==='Parent'?'My children':'My profile'):key==='employees'&&member&&user.role!=='HR Manager'?'My profile':key==='payroll'&&member&&!['HR Manager','Accountant'].includes(user.role)?'My payslips':key==='submissions'&&family?'My submissions':labelFor(key);
+  const displayLabel=(key:string)=>portalDisplayLabel(key,user.role);
   const roleCanAdd = () =>
     tab === "students"
       ? studentCreateRoles.includes(user.role)
@@ -428,7 +367,7 @@ export function Portal({
     const p =
       tab === "overview"
         ? api(operational?"/workspace-summary":member?"/portal-summary":"/dashboard")
-        : ["attendance",...(!family?["fees"]:[]),"audit","settings", "reports","approvals","notifications","permissions","analytics","paymentVerifications"].includes(tab)
+        : ["attendance","fees","feeStructures","audit","settings", "reports","approvals","notifications","permissions","analytics","paymentVerifications"].includes(tab)
           ? Promise.resolve([])
           : api(
               pathFor(tab) +
@@ -451,25 +390,20 @@ export function Portal({
   }, [tab, revision]);
   useEffect(() => {
     api("/school-settings").then(setSchool).catch(()=>{});
-    api("/integrations")
-      .then(setIntegrations)
-      .catch(() => {});
+
   }, [user.id]);
   useEffect(() => {
-    if(canSee('students') && !['attendance','fees','audit','notifications','settings','overview'].includes(tab))api("/students").then(setStudents).catch(()=>{});
-    else setStudents([]);
-    if (tab==='students' && ["Super Admin", "School Admin", "Principal"].includes(user.role))
-      api("/student-drafts")
-        .then(setStudentDrafts)
-        .catch((e) => {
-          setStudentDrafts([]);
-          notify(e.message);
-        });
-    else setStudentDrafts([]);
-    if(!['students','fees','audit','notifications','settings','overview'].includes(tab))api("/directory")
-      .then(setEmployees)
-      .catch(() => {});
-  }, [revision, tab]);
+    let live=true;
+    const fields=extraFields[tab]||modules[tab]?.fields||[];
+    const needsStudents=tab!=='fees'&&(['reports','exams','loans','transport'].includes(tab)||fields.some(f=>f.type==='student'));
+    const needsEmployees=tab==='attendance'||fields.some(f=>f.type==='employee');
+    setStudents([]);setEmployees([]);setStudentDrafts([]);
+    if(canSee('students')&&needsStudents)api('/students').then(value=>{if(live)setStudents(value)}).catch(()=>{});
+    if(tab==='students'&&['Super Admin','School Admin','Principal'].includes(user.role))
+      api('/student-drafts').then(value=>{if(live)setStudentDrafts(value)}).catch(e=>{if(live)notify(e.message)});
+    if(needsEmployees)api('/directory').then(value=>{if(live)setEmployees(value)}).catch(()=>{});
+    return()=>{live=false};
+  }, [revision, tab, user.id]);
   async function action(url: string, method = "POST", body?: any) {
     try {
       await api(url, method, body);
@@ -1349,47 +1283,7 @@ export function Portal({
   }
   return (
     <div className={`portal-shell portal-${kind} ${kind==='admin'&&tab==='overview'?'portal-admin-overview':''}`}>
-      <aside className={`portal-sidebar ${sidebar ? "open" : ""}`}>
-        <Brand />
-        <div className="school-tag">
-          <span className="green-dot" /> {portalNames[kind]} portal <span>ERP</span>
-        </div>
-        <nav aria-label="Portal navigation">
-          {nav.map((group) => {
-            const items = group.items.filter((i) => canSee(i[0] as string));
-            return items.length ? (
-              <div className="nav-group" key={group.group}>
-                <span>{group.group}</span>
-                {items.map(([key, label, Icon]: any) => (
-                  <button
-                    key={key}
-                    className={tab === key ? "active" : ""}
-                    onClick={() => go(key)}
-                  >
-                    <Icon size={17} />
-                    {displayLabel(key)}
-                    {tab === key && <span className="nav-dot" />}
-                  </button>
-                ))}
-              </div>
-            ) : null;
-          })}
-        </nav>
-        <a href="#/" className="back-to-site">
-          <Globe size={16} /> View school website <ArrowUpRight size={15} />
-        </a>
-        <button className="sidebar-user" onClick={() => go("settings")}>
-          <span className="avatar">{user.name.slice(0, 2).toUpperCase()}</span>
-          <span>
-            <strong>{user.name}</strong>
-            <small>{user.accessRole||user.role}</small>
-          </span>
-          <Settings size={17} />
-        </button>
-      </aside>
-      {sidebar && (
-        <div className="sidebar-scrim" onClick={() => setSidebar(false)} />
-      )}
+      <PortalSidebar user={user} tab={tab} open={sidebar} onClose={()=>setSidebar(false)} go={go}/>
       <div className="portal-main">
         <header className="portal-header">
           <div className="breadcrumbs">

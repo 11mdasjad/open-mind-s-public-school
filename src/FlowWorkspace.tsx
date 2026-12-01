@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import {ArrowUpRight,CheckCircle2,Clock,ShieldCheck,Bell,RefreshCw,FileText,Users,Wallet,ClipboardCheck,Send,Download} from 'lucide-react';
 import {api,rupees} from './api';
 import {moduleCatalog,portalForRole,portalNames,canAccessModule,type PermissionMap} from '../shared/portals';
-import {Modal} from './App';
+import {Modal} from './Modal';
 import './flow.css';
 type Row=Record<string,any>;
 export function WorkspaceDashboard({data,user,go}:{data:Row;user:Row;go:(key:string)=>void}){
