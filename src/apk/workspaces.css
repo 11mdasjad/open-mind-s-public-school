@@ -1,0 +1,90 @@
+/* Shared APK workspace rules. Keep native school actions and permissions intact. */
+.om-apk .portal-shell { font-size: 14px; }
+.om-apk :is(.portal-content,.modal) :is(p,dd) { font-size: 14px; line-height: 1.65; }
+.om-apk :is(.portal-content,.modal) :is(label,legend) { font-size: 14px; line-height: 1.5; }
+.om-apk :is(.portal-content,.modal) :is(small,dt) { font-size: 12px; line-height: 1.5; }
+.om-apk :is(.portal-content,.modal) :is(input,select,textarea) {
+  font-size: 16px; line-height: 1.5; color: #243d5e; border-color: #94a9c4;
+}
+.om-apk :is(.portal-content,.modal) input:not([type=checkbox]):not([type=radio]):not([type=hidden]),
+.om-apk :is(.portal-content,.modal) select { min-height: 48px; }
+.om-apk :is(.portal-content,.modal) textarea { min-height: 108px; resize: vertical; }
+.om-apk :is(.portal-content,.modal) input::placeholder,
+.om-apk :is(.portal-content,.modal) textarea::placeholder { color: #52647a; opacity: 1; }
+.om-apk :is(.portal-content,.modal) :is(button,.button,.small-button) {
+  min-height: 44px; font-size: 14px; line-height: 1.5;
+}
+.om-apk :is(.portal-content,.modal) .icon-button { min-width: 44px; padding: 8px; }
+.om-apk :is(.portal-content,.modal) .badge { font-size: 12px; line-height: 1.5; white-space: normal; }
+.om-apk .portal-content :is(.badge.positive,.badge.success) { background: #e7f5ed; color: #236443; }
+.om-apk .portal-content :is(.badge.neutral,.badge.warning) { background: #fff4da; color: #765519; }
+.om-apk .portal-content .badge.negative { background: #fff0ee; color: #9c342b; }
+.om-apk .portal-shell .table-title { font-size: 16px; color: #183455; }
+.om-apk .portal-shell .table-title > span { font-size: 12px; color: #475569; }
+.om-apk .portal-content :is(.settings-card p,.member-profile p,.member-empty,.fo-panel p,.fo-setup p,.fo-empty,.fo-help,.fo-section-heading p,.fo-eyebrow,.fo-kpis span,.fo-pagination,.fo-fields small,.notification-empty) {
+  color: #475569; line-height: 1.65;
+}
+.om-apk .portal-content .member-eyebrow { color: #475569; }
+.om-apk .portal-content .profile-monogram { color: #1755b8; background: #edf4ff; }
+.om-apk .apk-back { color: #36567e; font-size: 14px; min-height: 44px; }
+.om-apk .apk-calendar button { color: #475569; }
+.om-apk .apk-calendar button.present { color: #236443; }
+.om-apk .apk-calendar button.absent { color: #9c342b; }
+.om-apk .apk-calendar button.leave { color: #765519; }
+.om-apk .apk-result-row > strong small { color: #475569; }
+.om-apk .portal-content :is(.fo-nav button,.fo-actions a) { font-size: 14px !important; min-height: 44px; }
+.om-apk .portal-content .fo-header :is(p,label,span) { color: #eff6ff; }
+.om-apk .portal-content .fo-header input { color: #183455; }
+.om-apk .portal-content :is(.fo-badge,.sp-badge) { font-size: 12px; }
+.om-apk .portal-content .fo-badge { color: #52417e; }
+.om-apk .portal-content .fo-badge.good { color: #236443; }
+.om-apk .portal-content .fo-badge.bad { color: #9c342b; }
+.om-apk .portal-content .fo-badge.neutral { color: #765519; }
+.om-apk .portal-content .fee-office td small { color: #475569; }
+.om-apk .portal-content .fo-profile-meta { color: #475569; }
+.om-apk .portal-content :is(.employee-eyebrow,.employee-directory-count,.employee-search,.employee-directory-caption > span:last-child,.employee-department,.employee-card-contact,.employee-card-bottom,.employee-profile-title p,.employee-record-id,.employee-facts span,.employee-log-note,.employee-activity-heading > div > span,.employee-empty) {
+  color: #475569;
+}
+.om-apk .portal-content .employee-card-avatar { color: #1755b8; }
+.om-apk .portal-content .activity-eyebrow { color: #475569; }
+.om-apk .recharts-wrapper :is(text,tspan,span) { font-size: 12px !important; }
+.om-apk .recharts-default-tooltip { font-size: 14px !important; }
+.om-apk .modal :is(.credential-success p,.credential-note,.credential-password button) { color: #475569; }
+.om-apk .modal :is(.optional,.form-footer > span,.form-note,.form-intro) { color: #475569; }
+.om-apk .portal-content .activity-status.success { color: #236443; }
+.om-apk .portal-content .activity-status.blocked { color: #765519; }
+.om-apk .portal-content :is(.activity-status.failed,.task-status.late) { color: #9c342b; }
+.om-apk :is(.portal-content,.modal) :is(button,input,select,textarea):disabled {
+  opacity: 1; color: #52647a; background: #f1f5f9; border-color: #cbd5e1;
+}
+.om-apk .modal { width: min(680px,calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; }
+.om-apk .modal-backdrop { padding: 12px; }
+.om-apk .modal :is(h2,h3) { line-height: 1.35; color: #183455; }
+.om-apk .modal :is(.form-error,.fo-error) { color: #9c342b; }
+.om-apk :is(.modal,.portal-content) input:is([type=checkbox],[type=radio]) { width: 20px; height: 20px; flex-shrink: 0; }
+.om-apk .portal-content :is(.table-scroll,.fo-table-scroll,.sp-table-scroll,.flow-table) { max-width: 100%; overflow-x: auto; }
+.om-apk .portal-content :is(.fo-nav,.sp-tabs,.activity-tabs) { max-width: 100%; overflow-x: auto; }
+.om-apk .portal-content :is(.sp-tabs,.activity-tabs) button { flex-shrink: 0; }
+.om-apk .portal-content :is(.fo-panel,.flow-panel,.member-panel,.settings-card,.data-panel) { min-width: 0; }
+.om-apk .portal-content .school-settings { display: block; text-align: left; }
+.om-apk .portal-content .settings-card .form { width: 100%; }
+.om-apk .portal-content .settings-card .form :is(input,select,textarea) { width: 100%; }
+.om-apk .portal-content .settings-card h3 { font-size: 20px; font-weight: 650; }
+@media(max-width:600px) {
+  .om-apk .portal-content .page-heading { flex-direction: column; align-items: stretch; gap: 16px; }
+  .om-apk .portal-content .page-heading > div:first-child { width: 100%; min-width: 0; }
+  .om-apk .portal-content .heading-actions:empty { display: none; }
+  .om-apk .portal-content .heading-actions { width: 100%; flex-wrap: wrap; gap: 10px; }
+  .om-apk .portal-content .heading-actions .button { flex: 1 1 140px; justify-content: center; white-space: normal; }
+  .om-apk :is(.portal-content,.modal) :is(.form-grid,.form.two-columns,.fo-fields,.flow-form-grid,.permission-assignment,.settings-grid) { grid-template-columns: minmax(0,1fr); }
+  .om-apk :is(.portal-content,.modal) :is(.form-grid,.fo-fields,.flow-form-grid) > * { min-width: 0; }
+  .om-apk .portal-content :is(.fo-filters,.activity-filters) { grid-template-columns: minmax(0,1fr); }
+  .om-apk .portal-content .fo-filters .fo-search { grid-column: auto; }
+  .om-apk .portal-content :is(.table-controls,.table-pagination,.flow-panel-top,.employee-directory-toolbar,.sp-panel-heading,.rw-controls) { flex-wrap: wrap; gap: 12px; }
+  .om-apk .portal-content .permission-matrix label { flex-wrap: wrap; }
+  .om-apk .portal-content .permission-matrix select { width: 100%; }
+  .om-apk .portal-content .sp-tabs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; }
+  .om-apk .portal-content .sp-tabs button { width: 100%; padding: 12px 8px; white-space: normal; }
+  .om-apk .modal { padding: 20px 16px; }
+  .om-apk .modal :is(.form-actions,.modal-actions) { flex-wrap: wrap; gap: 10px; }
+}

@@ -7,6 +7,7 @@ import {installApkNetworkHandling} from './service';
 import {ApkApp} from './App';
 import './theme.css';
 import './readability.css';
+import './workspaces.css';
 initializeMobileApp();
 document.documentElement.classList.add('om-apk');
 installApkNetworkHandling();

@@ -1,4 +1,4 @@
-# Open Mind School APK 1.2.3
+# Open Mind School APK 1.3.0
 
 This update modifies the existing Android APK only, following the user's latest
 instruction to keep working in the APK instead of starting a separate mobile
@@ -6,7 +6,7 @@ project. It retains the Android WebView package and existing backend; it is not
 a React Native/Expo rewrite and does not claim to be an EAS build.
 
 - Application ID: `in.openmindspublicschool.app`
-- Version: `1.2.3`, versionCode `6`
+- Version: `1.3.0`, versionCode `7`
 - Launcher icon: the original school logo, shared with the login screen, on a white adaptive background.
 - API origin: `https://www.openmindspublicschool.in`
 - Android 8+; signed with the same local release key as version 1.0.
@@ -15,7 +15,11 @@ a React Native/Expo rewrite and does not claim to be an EAS build.
 
 ## Experience
 
-APK text uses stronger contrast and larger mobile labels. Portal headers stack
+All APK CSS chunks, including lazy-loaded modules, enforce a 12px minimum text
+size. Body copy uses 14px, form controls 16px, and primary touch targets at least
+44px. Shared workspace rules cover forms, modal dialogs, tables, fee-office
+sections, profiles, activity, permissions and settings. APK text uses stronger
+contrast and larger mobile labels. Portal headers stack
 the role and screen title without clipping. Notifications use readable body text
 and controls; navigation no longer floats a button over the inbox. Reports use
 full-width download buttons, a readable student selector, and clear disabled states.
@@ -80,7 +84,14 @@ Browser verification, using local fixtures and no writes to school data:
 ```sh
 node tests/android.browser.mjs
 node tests/apk-screens.browser.mjs
+node --import tsx tests/apk-all-pages.browser.mjs
 ```
+
+The all-pages suite walks all seven supported portals, 17 fee-office sections,
+student profile tabs, employee details, activity views and available add/edit
+dialogs. It checks that rendered text is at least 12px and pages do not overflow
+the viewport; tables retain their own horizontal scrolling. Fixtures exist only
+in the test process and are never bundled in the APK.
 
 These checks cover login, mobile widths, the original attendance/exports,
 role navigation, new screens, homework creation/submission/review, offline
