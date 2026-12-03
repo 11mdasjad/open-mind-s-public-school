@@ -610,7 +610,7 @@ router.get('/attendance/register', wrap(async(req,res)=>{
   const month=z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).parse(req.query.month);
   const selected=z.string().min(1).parse(req.query.className);
   const {registered:students,drafts}=await attendanceStudents(req);
-  const roster=[...students,...drafts].filter(s=>classKey(s.className)===classKey(selected)&&(!req.query.section||s.section===req.query.section));
+  const roster=[...students,...drafts].filter(s=>classKey(s.className)===classKey(selected)&&(req.query.section===undefined||String(s.section||'')===req.query.section));
   const records=await db.attendance.findMany({where:{personKey:{in:roster.map(s=>s.id)},period:'Daily',date:{gte:`${month}-01`,lte:`${month}-31`}},orderBy:{date:'asc'}});
   res.json({month,className:selected,records});
 }));

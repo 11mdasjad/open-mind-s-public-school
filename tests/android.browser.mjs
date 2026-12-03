@@ -16,6 +16,7 @@ try {
     window.SchoolFiles = { postMessage: message => window.savedFiles.push(JSON.parse(message)) };
   });
   const roster = [{ id:'mobile-student',name:'Test Student',className:'Nursery',section:'A',session:'2026–2027',details:{rollNumber:'1'},isDraft:true }];
+  roster.push({id:'mobile-section-b',name:'Section B Student',className:'Nursery',section:'B',session:'2026–2027',details:{rollNumber:'1'},isDraft:true});
   let rejectLogin = true, csrfSeen = false;
   await page.route('**/*', async route => {
     const request = route.request(), url = new URL(request.url());
@@ -35,7 +36,7 @@ try {
       else if (p.includes('notifications')) json = {rows:[],recent:[],unread:0,total:0};
       else if ((p === '/api/students/register' || p === '/api/attendance/roster')) json = roster;
       else if (p === '/api/employees') json = [{id:'e1',name:'Test Employee',employeeNo:'EMP-TEST',department:'Teaching',designation:'Teacher',email:'employee@example.invalid'}];
-      else if (p === '/api/attendance/register') json = {records:marks,month:url.searchParams.get('month')};
+      else if (p === '/api/attendance/register') { assert.equal(url.searchParams.get('className'),'Nursery'); assert.equal(url.searchParams.get('section'),'A'); json = {records:marks,month:url.searchParams.get('month')}; }
       else if (p === '/api/attendance' && request.method() === 'POST') {
         csrfSeen = request.headers()['x-csrf-token'] === 'fixture-csrf';
         const body = request.postDataJSON();
@@ -73,9 +74,33 @@ try {
   await expect(page).toHaveURL(/#\/admin\/overview$/);
   await expect(page.locator('.apk-hero')).toBeVisible();
   await page.evaluate(() => location.hash = '/admin/attendance');
-  await page.getByRole('button',{name:'Nursery attendance, 1 students'}).click();
+  await page.getByRole('button',{name:'Nursery A attendance, 1 students'}).click();
+  await expect(page.getByRole('group',{name:'Attendance for Section B Student',exact:true})).toHaveCount(0);
   const attendance=page.getByRole('group',{name:'Attendance for Test Student',exact:true});
   const saveAttendance=page.getByRole('button',{name:'Save attendance',exact:true});
+  // Regression: the serial column must not shift the name into the Section slot,
+  // stretch each student over a screen, or squeeze the mark controls off-screen.
+  for (const width of [320,360,390,430]) {
+    await page.setViewportSize({width,height:844});
+    const layout=await attendance.evaluate(group=>{
+      const row=group.closest('tr'),cells=[...row.cells],rect=el=>el.getBoundingClientRect();
+      const boxes=[...group.querySelectorAll('.rw-mark-box')].map(el=>({text:el.textContent,width:rect(el).width,height:rect(el).height}));
+      return {overflow:document.documentElement.scrollWidth>innerWidth,height:rect(row).height,
+        aligned:Math.abs(rect(cells[0]).top-rect(cells[2]).top)<4,
+        namePrefix:getComputedStyle(cells[2],'::before').content,sectionPrefix:getComputedStyle(cells[3],'::before').content,
+        controlsFit:rect(group).right<=rect(cells[5]).left,boxes};
+    });
+    assert.equal(layout.overflow,false,`Attendance fits ${width}px`);
+    assert.ok(layout.height<210,`Compact student entry at ${width}px: ${layout.height}`);
+    assert.equal(layout.aligned,true,'Serial and student name share the first line');
+    assert.equal(layout.namePrefix,'none');assert.equal(layout.sectionPrefix,'"Section: "');
+    assert.equal(layout.controlsFit,true,'Mark choices and saved state do not overlap');
+    assert.deepEqual(layout.boxes.map(b=>b.text),['P','A','L']);
+    assert.ok(layout.boxes.every(b=>b.width===44&&b.height===44),'Compact controls retain 44px tap targets');
+    await attendance.scrollIntoViewIfNeeded();
+    await page.screenshot({path:`test-results/android-attendance-compact-${width}.png`});
+  }
+  await page.setViewportSize({width:390,height:844});
   for(const status of ['Present','Absent','Leave']){
     const control=attendance.getByRole('checkbox',{name:status,exact:true});
     // Tap the visible tile, including its edge, rather than just the hidden input.

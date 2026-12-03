@@ -7,6 +7,7 @@ try{
   const page=await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'reduce'});page.setDefaultTimeout(12000);
   const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});
   const roster=[{id:'d1',name:'Nursery One',className:'Nursery',section:'A',session:'2026–2027',details:{rollNumber:'1'},isDraft:true},{id:'d2',name:'Nursery Two',className:'Nursery',section:'A',details:{rollNumber:'2'},isDraft:true},{id:'d3',name:'Class Seven Student',className:'Class 7',details:{rollNumber:'3'},isDraft:true}];
+  roster.push({id:'d4',name:'Other Section Student',className:'Nursery',section:'B',session:'2026–2027',details:{rollNumber:'1'},isDraft:true});
   const attendance=[],invoices=[],pending=[];let reads=0,payments=0,feeStateReads=0,legacyFeeReads=0,failNextSave=false;
   await page.route('**/api/**',async route=>{
     const url=new URL(route.request().url()),p=url.pathname,method=route.request().method();let data=[];
@@ -34,8 +35,9 @@ try{
     await route.fulfill({json:data});
   });
   await page.goto('http://127.0.0.1:5173/#/admin/attendance');
-  for(const name of ['Nursery','LKG','UKG','Class 1','Class 2','Class 3','Class 4','Class 5','Class 6','Class 7'])await expect(page.getByRole('button',{name:new RegExp(`^${name} attendance,`)})).toBeVisible();
-  await page.getByRole('button',{name:'Nursery attendance, 2 students'}).click();
+  for(const name of ['Nursery A','Nursery B','LKG','UKG','One A','One B','Class 2','Class 3','Class 4','Class 5','Class 6','Class 7'])await expect(page.getByRole('button',{name:new RegExp(`^${name} attendance,`)})).toBeVisible();
+  await page.getByRole('button',{name:'Nursery A attendance, 2 students'}).click();
+  await expect(page.getByRole('group',{name:'Attendance for Other Section Student',exact:true})).toHaveCount(0);
   const date=page.getByLabel('Class attendance date');await date.fill('2026-11-12');
   const summary=page.getByRole('region',{name:'Attendance summary',exact:true});
   const totalFor=label=>summary.locator('dl > div').filter({has:page.locator('dt',{hasText:new RegExp(`^${label}$`)})}).locator('dd');
@@ -61,7 +63,7 @@ try{
   await expect(page.getByRole('group',{name:'Attendance for Nursery Two',exact:true}).getByRole('radio',{name:'Absent',exact:true})).toBeChecked();
   await expect(summary.getByRole('status')).toContainText('2 of 2 students recorded');
   await page.reload();
-  await page.getByRole('button',{name:'Nursery attendance, 2 students'}).click();
+  await page.getByRole('button',{name:'Nursery A attendance, 2 students'}).click();
   await date.fill('2026-11-12');
   await expect(totalFor('Present')).toHaveText('1');
   await expect(totalFor('Absent')).toHaveText('1');

@@ -301,3 +301,13 @@ Use **Assign classes & sections** to load actual student groups and counts from 
 `npm run test:people` tests generation, duplicate rollback, permissions, password rotation and class-scoped attendance in a disposable local PostgreSQL database. `node scripts/test-people.mjs tests/workflows.test.ts` runs the existing regression suite in the same isolated environment.
 
 The supplied 15-person roster can be provisioned once with `npm run teachers:create`. It refuses to overwrite existing accounts or the private sheet in `data/private/`; this directory is Git-ignored. No emails or messages are sent automatically. The credential file contains portal login identifiers; creating an account does not create an email inbox.
+
+
+Nursery and Class 1 now appear as **Nursery A**, **Nursery B**, **One A** and
+**One B** in student records, attendance and student fee navigation on web and APK.
+The database continues storing `className` and `section` separately, preserving
+class-wide fee rules. Other recorded sections also receive separate cards.
+Records awaiting section placement remain accessible in a **Section pending**
+group. Super Admin → People and Sharing → Assign classes & sections maps each
+class/section/session to a teacher, including empty groups created in Academic
+setup. Teacher access takes effect on the next request.

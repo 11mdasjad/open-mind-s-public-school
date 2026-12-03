@@ -8,6 +8,7 @@ import {ApkApp} from './App';
 import './theme.css';
 import './readability.css';
 import './workspaces.css';
+import './attendance.css';
 initializeMobileApp();
 document.documentElement.classList.add('om-apk');
 installApkNetworkHandling();

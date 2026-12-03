@@ -61,6 +61,9 @@ test('People and Sharing: generation, access, duplicates, mapping and password r
     assert.equal((await request('/attendance','POST',{date:'2026-01-01',records:[{studentId:a.id,status:'Present'}]},teacher)).status,200);
     for(const student of [b,c])assert.equal((await request('/attendance','POST',{date:'2026-01-01',records:[{studentId:student.id,status:'Present'}]},teacher)).status,403);
     assert.equal((await request('/attendance/register?className=Class%201&month=2026-01','GET',undefined,teacher)).data.records.length,1);
+    assert.equal((await request('/attendance/register?className=Class%201&section=B&month=2026-01','GET',undefined,teacher)).data.records.length,0);
+    assert.equal((await request('/attendance/register?className=One&section=A&month=2026-01','GET',undefined,teacher)).data.records.length,1);
+    assert.equal((await request('/attendance/register?className=Class%201&section=&month=2026-01','GET',undefined,admin)).data.records.length,0);
     const scopedRequest={account:{id:first.userId,role:'Class Teacher',permissions:{students:'view'}}};
     assert.equal(teacherAssignments(scopedRequest),teacherAssignments(scopedRequest),'Parallel consumers share one mapping query per request');
     assert.equal(allowedDraftStudents(scopedRequest),allowedDraftStudents(scopedRequest),'Parallel consumers share one draft query per request');

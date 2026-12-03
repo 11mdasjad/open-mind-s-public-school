@@ -59,7 +59,7 @@ import {PortalSidebar,portalNav as nav,portalLabel as labelFor,portalDisplayLabe
 import { modules, admins, roles, type Field } from "../shared/modules";
 import "./portal-theme.css";
 import "./student-roster.css";
-import {compareStudentRoll} from '../shared/student-register';
+import {compareStudentRoll, studentGroups, studentGroupLabel} from '../shared/student-register';
 const FeeOffice=lazy(()=>import("./FeeOffice").then(m=>({default:m.FeeOffice})));
 const EmployeeDirectory=lazy(()=>import('./EmployeeDirectory').then(m=>({default:m.EmployeeDirectory})));
 const AdminDashboard=lazy(()=>import('./AdminDashboard').then(m=>({default:m.AdminDashboard})));
@@ -69,29 +69,6 @@ const AttendanceWorkspace=lazy(()=>import('./StudentWorkspaces').then(m=>({defau
 const FeeWorkspace=lazy(()=>import('./StudentWorkspaces').then(m=>({default:m.FeeWorkspace})));
 const SchoolFeeSchedule=lazy(()=>import('./FeeSchedule').then(m=>({default:m.SchoolFeeSchedule})));
 type Row = Record<string, any>;
-const standardStudentClasses = [
-  "Nursery",
-  "LKG",
-  "UKG",
-  ...Array.from({ length: 7 }, (_, index) => `Class ${index + 1}`),
-];
-const studentClassKey = (value: string) => {
-  const normalized = value
-    .trim()
-    .toLowerCase()
-    .replace(/^(class|grade|standard|std\.?)\s*/, "")
-    .replace(/(st|nd|rd|th)$/, "");
-  if (["nursery", "lkg", "ukg"].includes(normalized)) return normalized;
-  return /^\d+$/.test(normalized) ? `class-${Number(normalized)}` : normalized;
-};
-const studentClassLabel = (value: string) => {
-  const key = studentClassKey(value);
-  if (key === "nursery") return "Nursery";
-  if (key === "lkg") return "LKG";
-  if (key === "ukg") return "UKG";
-  if (/^class-\d+$/.test(key)) return `Class ${key.slice(6)}`;
-  return value.trim();
-};
 const studentFields: Field[] = [
   { key: "name", label: "Full name", required: true },
   { key: "email", label: "Student email", type: "email", required: true },
@@ -441,7 +418,7 @@ export function Portal({
         : JSON.stringify(r).toLowerCase().includes(query.toLowerCase())) &&
       (!selectedStudentClass ||
         tab !== "students" ||
-        studentClassKey(r.className) === selectedStudentClass) &&
+        studentGroupLabel(r as any) === selectedStudentClass) &&
       (!filter ||
         (r.status || r.role || r.className || r.data?.className) === filter) &&
       (!sessionFilter || (r.session || r.data?.session) === sessionFilter),
@@ -463,28 +440,7 @@ export function Portal({
         .filter(Boolean),
     ),
   ];
-  const studentClassGroups = [
-    ...standardStudentClasses.map((label) => ({
-      label,
-      key: studentClassKey(label),
-    })),
-    ...[
-      ...new Set(
-        displayRows
-          .map((student) => studentClassLabel(student.className || ""))
-          .filter(
-            (label) =>
-              label &&
-              !standardStudentClasses.some(
-                (standard) =>
-                  studentClassKey(standard) === studentClassKey(label),
-              ),
-          ),
-      ),
-    ]
-      .sort((a, b) => a.localeCompare(b))
-      .map((label) => ({ label, key: studentClassKey(label) })),
-  ];
+  const studentClassGroups = studentGroups(displayRows as any);
   const addEmployee = () => setModal({type:'form',title:'Add employee',fields:employeeFields,endpoint:'/employees',module:'employees',defaults:{joiningDate:today()}});
   const editStudentDraft = (student: Row) =>
     setModal({
@@ -1470,7 +1426,7 @@ export function Portal({
           ) : tab === "attendance" ? (
             <AttendanceWorkspace user={user} staffAttendance={<Attendance user={user} students={students} employees={employees} rows={rows} day={dateFilter} setDay={setDateFilter} notify={notify} refresh={refresh} staffOnly/>}/>
           ) : tab === "fees" && !family ? (
-            <FeeWorkspace initialClass={new URLSearchParams(route.split('?')[1]||'').get('class')||''} onOpen={student=>{location.hash=`${portalHome(user.role,'fees')}?profile=${encodeURIComponent(student.id)}&class=${encodeURIComponent(student.className)}`;}}/>
+            <FeeWorkspace initialClass={new URLSearchParams(route.split('?')[1]||'').get('class')||''} onOpen={student=>{location.hash=`${portalHome(user.role,'fees')}?profile=${encodeURIComponent(student.id)}&class=${encodeURIComponent(studentGroupLabel(student as any))}`;}}/>
           ) : (
             <section className="data-panel">
               {tab==='feeStructures'&&<SchoolFeeSchedule session={school.academicSession||''} revision={revision}/>}
@@ -1604,7 +1560,7 @@ export function Portal({
                   {studentClassGroups.map(({ label, key }) => {
                     const count = displayRows.filter(
                       (student) =>
-                        studentClassKey(student.className || "") === key,
+                        studentGroupLabel(student as any) === key,
                     ).length;
                     return (
                       <button

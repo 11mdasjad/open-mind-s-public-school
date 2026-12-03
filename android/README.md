@@ -1,4 +1,26 @@
-# Open Mind School APK 1.5.0
+# Open Mind School APK 1.6.0
+
+## Version 1.6.0 — Nursery and One sections
+
+Student records, attendance and student fee navigation now show Nursery A,
+Nursery B, One A and One B separately. Other classes also separate their recorded
+sections. Teacher mapping uses the same class/section/session records on website
+and APK. Students without an assigned section stay visible as Section pending.
+Version code 14 uses the existing release signing key.
+
+## Version 1.5.1 — Compact class attendance
+
+The APK attendance register now places the serial number beside the student name,
+followed by correctly labelled roll and section details. The six table columns
+have explicit mobile positions, fixing the misplaced Section label and oversized
+student entries. Present, Absent and Leave use compact P / A / L controls with
+44px touch targets, accessible full status names and a visible selection check.
+The date, section and search filters fit narrow phones without clipped fields.
+
+These presentation changes apply only to the APK. Website rendering and the
+attendance save contract remain unchanged. Version code 13 uses the existing
+release key for an in-place update. Browser checks cover layout at 320, 360, 390
+and 430px, plus status toggling, undo, keyboard selection and saved-record preservation.
 
 ## Version 1.5.0 — Shared navigation and faster loading
 
@@ -54,7 +76,7 @@ project. It retains the Android WebView package and existing backend; it is not
 a React Native/Expo rewrite and does not claim to be an EAS build.
 
 - Application ID: `in.openmindspublicschool.app`
-- Version: `1.5.0`, versionCode `12`
+- Version: `1.6.0`, versionCode `14`
 - Launcher icon: the original school logo, shared with the login screen, on a white adaptive background.
 - API origin: `https://www.openmindspublicschool.in`
 - Android 8+; signed with the same local release key as version 1.0.

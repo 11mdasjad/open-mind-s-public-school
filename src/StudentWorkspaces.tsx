@@ -2,7 +2,7 @@ import {useEffect, useMemo, useState, type ReactNode} from 'react';
 import {ArrowLeft, ArrowRight, Check, CalendarDays} from 'lucide-react';
 import {api, today} from './api';
 import {mobileApp} from './mobile';
-import {schoolClasses, classKey, classLabel, compareStudentRoll} from '../shared/student-register';
+import {classLabel, compareStudentRoll, studentGroups, studentGroupLabel} from '../shared/student-register';
 import {canManageModule} from '../shared/portals';
 import './student-workspaces.css';
 import {SchoolFeeSchedule} from './FeeSchedule';
@@ -15,7 +15,7 @@ function useRoster(revision:number,endpoint='/students/register'){
   return {roster,error,loading};
 }
 export function ClassCards({roster,onSelect,purpose,assignedOnly=false}:{roster:Row[];onSelect:(name:string)=>void;purpose:string;assignedOnly?:boolean}){
-  const groups=useMemo(()=>[...new Set([...schoolClasses,...roster.map(s=>classLabel(s.className||'Unassigned'))])].map(name=>({name,count:roster.filter(s=>classKey(s.className)===classKey(name)).length})),[roster]);
+  const groups=useMemo(()=>studentGroups(roster as any).map(group=>({...group,name:group.label})),[roster]);
   return <div className="student-class-grid">{groups.filter(group=>!assignedOnly||group.count>0).map(group=><button key={group.name} className="student-class-card" onClick={()=>onSelect(group.name)} aria-label={`${group.name} ${purpose}, ${group.count} students`}><CalendarDays size={23}/><strong>{group.name}</strong><span>{group.count} students</span><ArrowRight size={17}/></button>)}</div>;
 }
 export function AttendanceWorkspace({user,staffAttendance}:{user:Row;staffAttendance:ReactNode}){
@@ -25,9 +25,12 @@ export function AttendanceWorkspace({user,staffAttendance}:{user:Row;staffAttend
   const month=day.slice(0,7), manage=canManageModule(user.role,'attendance',user.permissions)&&['Super Admin','School Admin','Principal','Vice Principal','Teacher','Class Teacher','HR Manager'].includes(user.role);
   useEffect(()=>{
     if(!selected)return;let live=true;setLoading(true);setRecords([]);setError('');
-    api('/attendance/register?'+new URLSearchParams({className:selected,month})).then(result=>{if(live)setRecords(result.records);}).catch(e=>{if(live)setError(e.message);}).finally(()=>{if(live)setLoading(false);});return()=>{live=false;};
-  },[selected,month,revision]);
-  const classRoster=useMemo(()=>roster.filter(s=>classKey(s.className)===classKey(selected)).sort(compareStudentRoll),[roster,selected]);
+    const group=studentGroups(roster as any).find(g=>g.label===selected);
+    if(!group){setLoading(false);return;}
+    const ids=new Set(roster.filter(s=>studentGroupLabel(s as any)===selected).map(s=>s.id));
+    api('/attendance/register?'+new URLSearchParams({className:group.className,section:group.section||'',month})).then(result=>{if(live)setRecords(result.records.filter((r:Row)=>ids.has(r.personKey)));}).catch(e=>{if(live)setError(e.message);}).finally(()=>{if(live)setLoading(false);});return()=>{live=false;};
+  },[selected,month,revision,roster]);
+  const classRoster=useMemo(()=>roster.filter(s=>studentGroupLabel(s as any)===selected).sort(compareStudentRoll),[roster,selected]);
   const people=useMemo(()=>classRoster.filter(s=>(!section||s.section===section)&&[s.name,s.admissionNo,s.details?.rollNumber].some(value=>String(value||'').toLowerCase().includes(search.toLowerCase()))),[classRoster,section,search]);
   const dayRecords=useMemo(()=>new Map(records.filter(r=>r.date===day).map(r=>[r.personKey,r])),[records,day]);
   const summary=useMemo(()=>{
@@ -43,12 +46,12 @@ export function AttendanceWorkspace({user,staffAttendance}:{user:Row;staffAttend
   const offset=(new Date(`${month}-01T12:00:00`).getDay()+6)%7;
   const byDate=useMemo(()=>{const map=new Map<string,Row[]>();for(const row of records)map.set(row.date,[...(map.get(row.date)||[]),row]);return map;},[records]);
   if(staff)return <><button className="small-button" onClick={()=>setStaff(false)}><ArrowLeft size={15}/> Student attendance</button>{staffAttendance}</>;
-  return <section className="data-panel register-workspace">
-    <div className="rw-heading"><div><h2>{selected?`${selected} attendance`:'Class attendance'}</h2><p>Choose a class and date. Tap P (present), A (absent) or Leave, then save attendance.{mobileApp&&' Tap a selected unsaved mark again to undo it.'}</p></div>{!['Student','Parent'].includes(user.role)&&<button className="small-button" onClick={()=>changeView(()=>setStaff(true))}>Staff / my attendance</button>}</div>
+  return <section className={`data-panel register-workspace${mobileApp?' apk-class-attendance':''}`}>
+    <div className="rw-heading"><div><h2>{selected?`${selected} attendance`:'Class attendance'}</h2><p>{mobileApp?'P = Present · A = Absent · L = Leave. Tap again to undo an unsaved mark, then save attendance.':'Choose a class and date. Tap P (present), A (absent) or Leave, then save attendance.'}</p></div>{!['Student','Parent'].includes(user.role)&&<button className="small-button" onClick={()=>changeView(()=>setStaff(true))}>Staff / my attendance</button>}</div>
     {(rosterError||error)&&<p role="alert" className="error rw-pad">{rosterError||error} <button className="small-button" onClick={()=>setRevision(v=>v+1)}>Retry</button></p>}
     {!rosterLoading&&!rosterError&&!roster.length&&['Teacher','Class Teacher'].includes(user.role)&&<p className="rw-pad">No assigned students yet. Ask your administrator to map your class, section and academic session in Classes & subjects.</p>}
     {rosterLoading?<p className="rw-pad" role="status">Loading class register…</p>:!selected?<ClassCards roster={roster} onSelect={name=>{setSelected(name);setSection('');setSearch('');}} purpose="attendance" assignedOnly={['Teacher','Class Teacher'].includes(user.role)}/>:<>
-      <div className="rw-controls"><button className="small-button" disabled={busy} onClick={()=>changeView(()=>setSelected(''))}><ArrowLeft size={14}/>All classes</button><label>Date<input type="date" aria-label="Class attendance date" max={today()} value={day} disabled={busy} onChange={e=>{const value=e.target.value;if(value&&value<=today())changeView(()=>setDay(value));}}/></label><button className="small-button" disabled={busy} onClick={()=>changeView(()=>setDay(today()))}>Today</button><label>Section<select aria-label="Attendance section" value={section} onChange={e=>setSection(e.target.value)}><option value="">All sections</option>{[...new Set(classRoster.map(s=>s.section).filter(Boolean))].map(name=><option key={name}>{name}</option>)}</select></label><label>Find student<input aria-label="Find attendance student" placeholder="Name, roll or admission no." value={search} onChange={e=>setSearch(e.target.value)}/></label></div>
+      <div className="rw-controls"><button className="small-button" disabled={busy} onClick={()=>changeView(()=>setSelected(''))}><ArrowLeft size={14}/>All classes</button><label>Date<input type="date" aria-label="Class attendance date" max={today()} value={day} disabled={busy} onChange={e=>{const value=e.target.value;if(value&&value<=today())changeView(()=>setDay(value));}}/></label><button className="small-button" disabled={busy} onClick={()=>changeView(()=>setDay(today()))}>Today</button><label>Section<select aria-label="Attendance section" value={section} onChange={e=>setSection(e.target.value)}><option value="">Selected group</option>{[...new Set(classRoster.map(s=>s.section).filter(Boolean))].map(name=><option key={name}>{name}</option>)}</select></label><label>Find student<input aria-label="Find attendance student" placeholder="Name, roll or admission no." value={search} onChange={e=>setSearch(e.target.value)}/></label></div>
       <div className="rw-day-heading"><h3>{dayLabel(day)}</h3><span>{classRoster.length} students · {dayRecords.size} saved {dirty&&`· ${Object.keys(edits).length} unsaved changes`}</span></div>
       {message&&<p className="sp-notice rw-pad" role="status">{message}</p>}
       {loading?<p className="rw-pad" role="status">Loading attendance…</p>:!error&&<>
@@ -59,7 +62,7 @@ export function AttendanceWorkspace({user,staffAttendance}:{user:Row;staffAttend
           <legend className="rw-visually-hidden">Attendance for {student.name}</legend>
           {[{value:'Present',short:'P',caption:'Present',tone:'present'},{value:'Absent',short:'A',caption:'Absent',tone:'absent'},{value:'Leave',short:'Leave',caption:'On leave',tone:'leave'}].map(option=><label key={option.value} className={`rw-mark-choice ${option.tone}`}>
             <input type={mobileApp?'checkbox':'radio'} name={`attendance-${student.id}`} aria-label={option.value} value={option.value} checked={value===option.value} onChange={()=>setEdits(previous=>{const next={...previous};if((mobileApp&&previous[student.id]===option.value)||option.value===saved?.status)delete next[student.id];else next[student.id]=option.value;return next;})}/>
-            <span className="rw-mark-box"><Check size={13} className="rw-mark-check" aria-hidden="true"/><strong>{option.short}</strong><small>{option.caption}</small></span>
+            <span className="rw-mark-box"><Check size={13} className="rw-mark-check" aria-hidden="true"/><strong>{mobileApp?option.value.charAt(0):option.short}</strong>{!mobileApp&&<small>{option.caption}</small>}</span>
           </label>)}
           {value&&!['Present','Absent','Leave'].includes(value)&&<span className="rw-previous-mark">Recorded: {value}</span>}
         </fieldset>:<span className={`sp-badge ${value==='Present'?'paid':value==='Absent'?'unpaid':''}`}>{value||'Not marked'}</span>}</td><td><span className={`rw-save-state ${edits[student.id]?'is-unsaved':''}`}>{edits[student.id]?'Unsaved':saved?'Saved':'Not marked'}</span>{edits[student.id]&&<button className="rw-undo-mark" aria-label={`Undo attendance change for ${student.name}`} disabled={busy} onClick={()=>setEdits(previous=>{const next={...previous};delete next[student.id];return next;})}>Undo</button>}</td></tr>;
@@ -81,6 +84,6 @@ export function AttendanceWorkspace({user,staffAttendance}:{user:Row;staffAttend
 }
 export function FeeWorkspace({onOpen,initialClass=''}:{onOpen:(student:Row)=>void;initialClass?:string}){
   const [revision,setRevision]=useState(0),{roster,error,loading}=useRoster(revision),[selected,setSelected]=useState(initialClass),[query,setQuery]=useState('');
-  const people=useMemo(()=>roster.filter(s=>(!selected||classKey(s.className)===classKey(selected))&&[s.name,s.admissionNo,s.details?.rollNumber].some(value=>String(value||'').toLowerCase().includes(query.toLowerCase()))).sort(compareStudentRoll),[roster,selected,query]);
+  const people=useMemo(()=>roster.filter(s=>(!selected||studentGroupLabel(s as any)===selected)&&[s.name,s.admissionNo,s.details?.rollNumber].some(value=>String(value||'').toLowerCase().includes(query.toLowerCase()))).sort(compareStudentRoll),[roster,selected,query]);
   return <section className="data-panel register-workspace"><div className="rw-heading"><div><h2>{selected?`${selected} fees`:'Student fees'}</h2><p>Class → student → month → fee details and payment.</p></div><label>Find student<input aria-label="Find fee student" placeholder="Name, roll or admission no." value={query} onChange={e=>setQuery(e.target.value)}/></label></div>{!selected&&!query&&<details className="fs-details"><summary>View monthly fee structure &amp; calculate total</summary><SchoolFeeSchedule/></details>}{error?<p className="error rw-pad">{error}<button onClick={()=>setRevision(v=>v+1)}>Retry</button></p>:loading?<p className="rw-pad" role="status">Loading students…</p>:!selected&&!query?<ClassCards roster={roster} onSelect={setSelected} purpose="fees"/>:<><div className="rw-controls"><button className="small-button" onClick={()=>{setSelected('');setQuery('');}}><ArrowLeft size={14}/>All classes</button><span>{people.length} students</span></div><div className="rw-student-list">{people.map(student=><button className="rw-student-card" key={student.id} onClick={()=>onOpen(student)}><span><strong>{student.name}</strong><small>{classLabel(student.className)} {student.section||''} · Roll {student.details?.rollNumber||'—'} · {student.admissionNo||'Admission pending'}</small></span><span>Monthly fees <ArrowRight size={16}/></span></button>)}</div>{!people.length&&<p className="rw-pad">No students match this search.</p>}</>}</section>;
 }
