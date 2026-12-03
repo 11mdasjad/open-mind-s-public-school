@@ -509,6 +509,7 @@ export function Portal({
   const generateEmployeeLogin=(employee:Row)=>setModal({type:'confirm',title:`Generate credentials for ${employee.name}`,text:'This creates a new password and signs out existing sessions. Save the new credentials to share with this employee.',run:async()=>{try{const result=await api(`/employees/${employee.id}/credentials`,'POST',{});setModal({type:'credentials',title:'Employee login is ready',credentials:result.credentials});}catch(e:any){notify(e.message);}}});
   function rowActions(r: Row) {
     if (tab === "students" && r.isDraft) {
+      if(!["Super Admin","School Admin","Principal"].includes(user.role))return <button className="small-button" onClick={()=>openStudentProfile(r)}>View details</button>;
       const readyToRegister = studentFields
         .filter((field) => field.required)
         .every((field) => {

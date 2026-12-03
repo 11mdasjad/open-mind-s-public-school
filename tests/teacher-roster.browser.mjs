@@ -39,6 +39,8 @@ try {
   await expect(page.locator('.student-class-card')).toHaveCount(1);
   await page.getByRole('button',{name:'Nursery B, 1 student',exact:true}).click();
   await expect(page.locator('.student-roster-table')).toContainText('Assigned Child');
+  await expect(page.getByRole('button',{name:'Edit details',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'View details',exact:true})).toBeVisible();
   assert.ok(requests.includes('/api/students/register'));assert.ok(!requests.includes('/api/student-drafts'));
   await page.screenshot({path:`test-results/teacher-roster-${directory}.png`,fullPage:true});
   await page.evaluate(()=>location.hash='/teacher/attendance');
