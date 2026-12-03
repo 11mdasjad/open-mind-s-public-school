@@ -199,3 +199,7 @@ attendance write permission. Other roles cannot bypass this restriction through
 a mixed batch or `/attendance/check`. `/attendance/self` returns only the
 requesting employee’s Daily history. Legacy timestamps remain stored but are not
 used as attendance controls or included in current attendance exports.
+
+Admin/Principal may also send employee status `Not marked` to clear that employee’s
+Daily record for the supplied date. Clears and marks are applied atomically;
+student clear requests are rejected. Other dates and employees are unaffected.

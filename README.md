@@ -327,3 +327,7 @@ retain their assigned student-attendance access. Staff see their own saved statu
 on the dashboard and date-based attendance history; an unmarked day stays unmarked.
 The web and APK staff register saves only changed rows and retains choices after
 a failed request. Existing historical records and legacy timestamps are preserved.
+
+Click an employee’s selected status again to clear it, including a saved mark,
+then choose Save employee attendance. The cleared date shows Not marked in the
+teacher’s portal; other dates keep their saved status.

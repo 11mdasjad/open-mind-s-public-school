@@ -1,4 +1,11 @@
-# Open Mind School APK 1.7.0
+# Open Mind School APK 1.7.1
+
+## Version 1.7.1 — Undo employee attendance
+
+Clicking the selected Present, Absent or Leave button again clears the selection,
+including previously saved marks. Save attendance applies the removal only to that
+employee and date. Staff see the corrected status in their date-based history;
+a cleared date reads Not marked. Admin/Principal restrictions remain enforced.
 
 ## Version 1.7.0 — Admin/Principal employee attendance
 
@@ -95,7 +102,7 @@ project. It retains the Android WebView package and existing backend; it is not
 a React Native/Expo rewrite and does not claim to be an EAS build.
 
 - Application ID: `in.openmindspublicschool.app`
-- Version: `1.7.0`, versionCode `16`
+- Version: `1.7.1`, versionCode `17`
 - Launcher icon: the original school logo, shared with the login screen, on a white adaptive background.
 - API origin: `https://www.openmindspublicschool.in`
 - Android 8+; signed with the same local release key as version 1.0.

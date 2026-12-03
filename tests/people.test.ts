@@ -156,6 +156,21 @@ test('People and Sharing: generation, access, duplicates, mapping and password r
     assert.ok(!(await request('/attendance','GET',undefined,staffClients['HR Manager'])).data.some((r:any)=>r.employeeId),'HR cannot read other staff attendance');
     assert.equal((await request('/attendance','POST',{date:staffDay,records:[{studentId:batchStudents[0].id,status:'Present'},{employeeId:employee.id,status:'Present'}]},teacher)).status,403);
     assert.equal(await db.attendance.count({where:{personKey:batchStudents[0].id,date:staffDay}}),0,'Rejected mixed staff/student batch is atomic');
+    // Clearing a saved mark is employee-only and affects only the selected date/person.
+    const otherDay='2026-02-04';
+    assert.equal((await request('/attendance','POST',{...employeeMark('Absent'),date:otherDay},admin)).status,200);
+    for(const client of [teacher,staffClients['HR Manager'],staffClients['Vice Principal'],staffClients.Employee])assert.equal((await request('/attendance','POST',employeeMark('Not marked'),client)).status,403);
+    for(const status of ['Present','Absent','Leave']){
+      assert.equal((await request('/attendance','POST',employeeMark(status),admin)).status,200);
+      assert.equal((await request('/attendance','POST',employeeMark('Not marked'),staffClients.Principal)).status,200);
+      assert.equal(await db.attendance.count({where:{employeeId:employee.id,date:staffDay}}),0);
+      const history=(await request('/attendance/self','GET',undefined,teacher)).data;
+      assert.equal(history.some((r:any)=>r.date===staffDay),false);
+      assert.equal(history.find((r:any)=>r.date===otherDay)?.status,'Absent');
+      assert.equal(await db.attendance.count({where:{employeeId:secondEmployee.id,date:staffDay,status:'Present'}}),1);
+    }
+    assert.equal((await request('/attendance','POST',employeeMark('Not marked'),admin)).status,200,'Clearing twice is safe');
+    assert.equal((await request('/attendance','POST',{date:staffDay,records:[{studentId:batchStudents[0].id,status:'Not marked'}]},admin)).status,400);
     const tokenHash=createHash('sha256').update('old-reset').digest('hex');await db.passwordReset.create({data:{tokenHash,userId:first.userId,expiresAt:new Date(Date.now()+60000)}});
     const reset=await request(`/users/${first.userId}/generated-credentials`,'POST',{},admin);assert.equal(reset.status,200,JSON.stringify(reset.data));assert.match(reset.data.credentials.password,/^[1-9][0-9]{7}$/);
     assert.equal((await request('/auth/me','GET',undefined,teacher)).status,401);assert.equal(await db.passwordReset.count({where:{userId:first.userId}}),0);

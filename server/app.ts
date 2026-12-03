@@ -1110,6 +1110,7 @@ router.post(
                 "Late",
                 "Half Day",
                 "Leave",
+                "Not marked",
               ]),
             }),
           )
@@ -1126,18 +1127,21 @@ router.post(
       if (!!r.studentId === !!r.employeeId)
         fail(400, "Choose one person type.");
       if (r.studentId && !registeredIds.has(r.studentId) && !draftIds.has(r.studentId)) fail(403,'Student is outside your authorised records.');
+      if (r.studentId && r.status==='Not marked') fail(400,'Clearing attendance here is supported only for employees.');
       if (r.employeeId) {
         permit(req, employeeAttendanceManagers);
-        if(d.period!=='Daily'||!employeeAttendanceStatuses.includes(r.status as any))fail(400,'Employee attendance supports Daily Present, Absent or Leave only.');
+        if(d.period!=='Daily'||!(r.status==='Not marked'||employeeAttendanceStatuses.includes(r.status as any)))fail(400,'Employee attendance supports Daily Present, Absent, Leave or clearing to Not marked only.');
       }
     }
     const employeeIds=d.records.flatMap(r=>r.employeeId?[r.employeeId]:[]);
     if(employeeIds.length&&await db.employee.count({where:{id:{in:employeeIds},archived:false}})!==employeeIds.length)fail(400,'Choose active employees.');
     // One insert batch and at most five status updates, rather than an upsert per child.
     // Keep the whole register atomic, and preserve existing IDs and check-in/out times.
-    const records=d.records.map(r=>({...r,studentId:r.studentId&&draftIds.has(r.studentId)?null:r.studentId,personKey:r.studentId||r.employeeId!,date:d.date,period:d.period,markedBy:req.account.id}));
+    const clearedEmployeeIds=d.records.filter(r=>r.employeeId&&r.status==='Not marked').map(r=>r.employeeId!);
+    const records=d.records.filter(r=>r.status!=='Not marked').map(r=>({...r,studentId:r.studentId&&draftIds.has(r.studentId)?null:r.studentId,personKey:r.studentId||r.employeeId!,date:d.date,period:d.period,markedBy:req.account.id}));
     const statuses=[...new Set(records.map(r=>r.status))].sort();
     await db.$transaction([
+      db.attendance.deleteMany({where:{employeeId:{in:clearedEmployeeIds},date:d.date,period:'Daily'}}),
       db.attendance.createMany({data:records.sort((a,b)=>a.personKey.localeCompare(b.personKey)),skipDuplicates:true}),
       ...statuses.map(status=>db.attendance.updateMany({where:{personKey:{in:records.filter(r=>r.status===status).map(r=>r.personKey)},date:d.date,period:d.period},data:{status,markedBy:req.account.id}})),
     ]);
