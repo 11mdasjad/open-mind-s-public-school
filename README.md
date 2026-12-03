@@ -95,7 +95,7 @@ The optional `db:local` script is the original SQLite fallback, with a separatel
 | Access               | Seven role portals; thirteen base roles; editable role profiles; server-enforced No access/View/Manage permissions; own student records, assigned teacher classes and restricted payroll                                                                          |
 | Students and guardians | Registration, automatic admission numbers, guardian contact linkage including siblings, student-only activation links, personal/guardian/academic details, search, class/session filters, edit, archive, promotion with enrollment history, profile/ID/report-card PDF |
 | Employees            | Registration, automatic employee IDs, activation, personal/professional/bank details, restricted salary data, edit/archive and department records                                                                                               |
-| Attendance           | Class/date filters, per-person statuses, bulk marking, duplicate-proof daily upserts, own check-in/out and work-hour history, CSV/PDF reports                                                                                                   |
+| Attendance           | Class/date filters, per-person statuses, bulk marking, duplicate-proof daily upserts, Admin/Principal-only employee marking, read-only staff status history, CSV/PDF reports                                                                                                   |
 | Fees                 | Fee structures, class/session assignment with duplicate billing-period protection, invoices, offline collections, concessions/scholarships, completed offline refund recording, ledgers, receipts and outstanding balances                      |
 | Online payments      | Optional Razorpay order creation, server-verified signatures, fetched captured status/amount/currency, signed raw-body webhooks, idempotent reconciliation and a reconciliation-required state for exceptional overpayments                     |
 | Academics            | Class/session/section/subject setup and teacher assignment; timetable with teacher, room and class overlap checks                                                                                                                               |
@@ -152,7 +152,7 @@ Open **Super Admin → Activity log** for a searchable, paginated activity strea
 
 **Staff overview** shows successful actions in the selected view, the last recorded portal activity, active/inactive account state, and today's recorded attendance. No portal activity is not evidence that someone is absent or not working. **Record audit** preserves earlier business audit history. Detailed request tracking begins when this feature is enabled; it cannot reconstruct previous page views.
 
-Tracking covers sign-in attempts, sign-out, portal navigation, data reads, uploads/downloads, changes, attendance check-in/out, approvals, financial actions, access changes and errors after account identification. Routine background summary/poll requests are excluded from activity counts. Activity values are allowlisted; passwords, tokens, cookies, signatures, attachment contents and session credentials are not stored. Access is restricted to Super Admin. These are operational database logs, not a claim of tamper-proof archival storage or monitoring outside the school application.
+Tracking covers sign-in attempts, sign-out, portal navigation, data reads, uploads/downloads, changes, attendance updates, approvals, financial actions, access changes and errors after account identification. Routine background summary/poll requests are excluded from activity counts. Activity values are allowlisted; passwords, tokens, cookies, signatures, attachment contents and session credentials are not stored. Access is restricted to Super Admin. These are operational database logs, not a claim of tamper-proof archival storage or monitoring outside the school application.
 
 In **Users & access**, Super Admin can create Teacher/Student/staff logins and use **Set password** on existing active accounts. Admin-issued passwords require at least 8 characters; self-service creation/change still uses the 12-character policy. Resetting credentials revokes existing sessions and activation/reset links. Existing passwords are never readable. Register full student records through Students; assign teachers to their classes through Academic setup. An existing staff login can be linked to an employee record with the same email by Super Admin without resetting its password or role.
 
@@ -318,3 +318,12 @@ children, and homework authorization follows class assignments even when a class
 has no registered student accounts. Classes without sections can leave the
 homework section blank. Run `node tests/teacher-roster.browser.mjs` after building
 web and Android assets to verify teacher roster and attendance UI with fixtures.
+
+
+Employee attendance is recorded only by Super Admin, School Admin or Principal,
+using Daily Present, Absent or Leave. HR, teachers and employees cannot mark
+employee attendance or change it through the retired check-in endpoint. Teachers
+retain their assigned student-attendance access. Staff see their own saved status
+on the dashboard and date-based attendance history; an unmarked day stays unmarked.
+The web and APK staff register saves only changed rows and retains choices after
+a failed request. Existing historical records and legacy timestamps are preserved.

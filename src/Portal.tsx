@@ -1,3 +1,4 @@
+import {EmployeeAttendance} from './EmployeeAttendance';
 import {PeopleAndSharing,CredentialBatch} from './PeopleAndSharing';
 import { downloadFile } from './mobile';
 import {NotificationBell,NotificationCenter} from './NotificationCenter';
@@ -373,7 +374,7 @@ export function Portal({
     let live=true;
     const fields=extraFields[tab]||modules[tab]?.fields||[];
     const needsStudents=tab!=='fees'&&(['reports','exams','loans','transport'].includes(tab)||fields.some(f=>f.type==='student'));
-    const needsEmployees=tab==='attendance'||fields.some(f=>f.type==='employee');
+    const needsEmployees=fields.some(f=>f.type==='employee');
     setStudents([]);setEmployees([]);setStudentDrafts([]);
     if(canSee('students')&&needsStudents)api('/students').then(value=>{if(live)setStudents(value)}).catch(()=>{});
     if(tab==='students'&&['Super Admin','School Admin','Principal'].includes(user.role))
@@ -1311,7 +1312,7 @@ export function Portal({
                         cms: "Keep your school website fresh, without writing code.",
                         users: "Create logins, share credentials privately and manage school access.",
                         attendance:
-                          "Show up. Check in. Keep every day accounted for.",
+                          "View daily attendance and save authorised attendance records.",
                         reports: "Your school records, ready to take with you.",
                       } as any
                     )[tab] ||
@@ -1425,7 +1426,7 @@ export function Portal({
           ) : tab === "reports" ? (
             <Reports students={students} notify={notify} />
           ) : tab === "attendance" ? (
-            <AttendanceWorkspace user={user} staffAttendance={<Attendance user={user} students={students} employees={employees} rows={rows} day={dateFilter} setDay={setDateFilter} notify={notify} refresh={refresh} staffOnly/>}/>
+            <AttendanceWorkspace user={user} staffAttendance={<EmployeeAttendance user={user}/>}/>
           ) : tab === "fees" && !family ? (
             <FeeWorkspace initialClass={new URLSearchParams(route.split('?')[1]||'').get('class')||''} onOpen={student=>{location.hash=`${portalHome(user.role,'fees')}?profile=${encodeURIComponent(student.id)}&class=${encodeURIComponent(studentGroupLabel(student as any))}`;}}/>
           ) : (
@@ -2546,300 +2547,6 @@ function ImportRecords({
         </button>
       )}
     </div>
-  );
-}
-function Attendance({
-  user,
-  students,
-  employees,
-  rows,
-  day,
-  setDay,
-  notify,
-  refresh,
-  staffOnly = false,
-}: {
-  user: Row;
-  students: Row[];
-  employees: Row[];
-  rows: Row[];
-  day: string;
-  setDay: (s: string) => void;
-  notify: (s: string) => void;
-  refresh: () => void;
-  staffOnly?: boolean;
-}) {
-  const [kind, setKind] = useState(staffOnly?"self":admins.includes(user.role)||["Student","Parent","Teacher","Class Teacher"].includes(user.role)?"students":"self"),
-    [className, setClassName] = useState(""),
-    [search, setSearch] = useState(""),
-    [marks, setMarks] = useState<Record<string, string>>({}),
-    [busy, setBusy] = useState(false),
-    [localRows,setLocalRows]=useState<Row[]>([]),
-    [selfHistory, setSelfHistory] = useState<Row[]>([]);
-  const manage =
-    admins.includes(user.role) ||
-    ["Teacher", "Class Teacher", "HR Manager"].includes(user.role);
-  const staff = admins.includes(user.role) || user.role === "HR Manager";
-  useEffect(()=>{let live=true;api(`/attendance?date=${day}`).then(records=>{if(live)setLocalRows(records);}).catch(e=>notify(e.message));return()=>{live=false;};},[day,rows]);
-  useEffect(() => {
-    setMarks(Object.fromEntries(localRows.filter(r=>r.period==='Daily').map((r) => [r.personKey, r.status])));
-    if (!["Student", "Parent"].includes(user.role))
-      api("/attendance/self")
-        .then(setSelfHistory)
-        .catch(() => {});
-  }, [localRows]);
-  const all = kind === "students" ? students : employees;
-  const people = all.filter(
-    (p) =>
-      (!className || p.className === className) &&
-      p.name.toLowerCase().includes(search.toLowerCase()),
-  );
-  return (
-    <section className="data-panel">
-      <div className="table-toolbar">
-        <div className="segmented">
-          {!staffOnly&&<button
-            className={kind === "students" ? "active" : ""}
-            onClick={() => setKind("students")}
-          >
-            Students
-          </button>}
-          {!["Student", "Parent"].includes(user.role) && (
-            <button
-              className={kind === "self" ? "active" : ""}
-              onClick={() => setKind("self")}
-            >
-              My attendance
-            </button>
-          )}
-          {staff && (
-            <button
-              className={kind === "employees" ? "active" : ""}
-              onClick={() => setKind("employees")}
-            >
-              Employees
-            </button>
-          )}
-        </div>
-        <div className="table-controls">
-          <input
-            aria-label="Attendance date"
-            type="date"
-            value={day}
-            max={today()}
-            onChange={(e) => setDay(e.target.value)}
-          />
-          {kind === "students" && (
-            <select
-              aria-label="Filter by class"
-              value={className}
-              onChange={(e) => setClassName(e.target.value)}
-            >
-              <option value="">All classes</option>
-              {[...new Set(students.map((s) => s.className))].map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
-          )}
-          <input
-            aria-label="Search people"
-            placeholder="Search by name…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-      </div>
-      {!["Student", "Parent"].includes(user.role) && (
-        <div className="checkin-bar">
-          <span>
-            <Clock size={16} /> Employee self attendance
-          </span>
-          <div>
-            <button
-              className="small-button"
-              onClick={async () => {
-                try {
-                  await api("/attendance/check", "POST", { action: "in" });
-                  notify("Checked in.");
-                  refresh();
-                } catch (e: any) {
-                  notify(e.message);
-                }
-              }}
-            >
-              Check in
-            </button>
-            <button
-              className="small-button"
-              onClick={async () => {
-                try {
-                  await api("/attendance/check", "POST", { action: "out" });
-                  notify("Checked out.");
-                  refresh();
-                } catch (e: any) {
-                  notify(e.message);
-                }
-              }}
-            >
-              Check out
-            </button>
-          </div>
-        </div>
-      )}
-      {kind === "self" ? (
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr><th>Date</th><th>Status</th><th>Check in</th><th>Check out</th><th>Hours</th></tr>
-            </thead>
-            <tbody>
-              {selfHistory.filter(r => r.date === day).map(r => (
-                <tr key={r.id}>
-                  <td>{r.date}</td>
-                  <td><Status value={r.status}/></td>
-                  <td>{r.checkIn ? new Date(r.checkIn).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}) : '—'}</td>
-                  <td>{r.checkOut ? new Date(r.checkOut).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}) : '—'}</td>
-                  <td>{r.checkIn && r.checkOut ? ((Date.parse(r.checkOut)-Date.parse(r.checkIn))/3600000).toFixed(2) : '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {!selfHistory.some(r => r.date === day) && <Empty title="No attendance recorded for this date." text="Use the date selector to review your check-ins and check-outs."/>}
-          {selfHistory.length > 0 && <div className="attendance-footer"><span>{selfHistory.length} daily records in your history</span><button className="small-button" onClick={()=>exportCsv(selfHistory.map(r=>({date:r.date,status:r.status,checkIn:r.checkIn,checkOut:r.checkOut,hours:r.checkIn&&r.checkOut?((Date.parse(r.checkOut)-Date.parse(r.checkIn))/3600000).toFixed(2):''})),'my-attendance')}>Export history <Download size={14}/></button></div>}
-        </div>
-      ) : people.length ? (
-        <>
-          <div className="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>
-                    {kind === "students" ? "Class / section" : "Designation"}
-                  </th>
-                  <th>Attendance status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {people.map((p) => (
-                  <tr key={p.id}>
-                    <td>
-                      <strong>{p.name}</strong>
-                      <small className="subtext">
-                        {p.admissionNo || p.employeeNo}
-                      </small>
-                    </td>
-                    <td>
-                      {p.className
-                        ? `${p.className} / ${p.section}`
-                        : p.designation}
-                    </td>
-                    <td>
-                      {manage ? (
-                        <select
-                          aria-label={`Attendance for ${p.name}`}
-                          value={marks[p.id] || ""}
-                          onChange={(e) =>
-                            setMarks({ ...marks, [p.id]: e.target.value })
-                          }
-                        >
-                          <option value="">Not marked</option>
-                          {[
-                            "Present",
-                            "Absent",
-                            "Late",
-                            "Half Day",
-                            "Leave",
-                          ].map((s) => (
-                            <option key={s}>{s}</option>
-                          ))}
-                        </select>
-                      ) : (
-                        <Status value={marks[p.id] || "Not marked"} />
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="attendance-footer">
-            <span>
-              {people.filter((p) => marks[p.id]).length} of {people.length}{" "}
-              marked
-            </span>
-            <div>
-              <button
-                className="small-button"
-                onClick={() =>
-                  exportCsv(
-                    people.map((p) => ({
-                      name: p.name,
-                      date: day,
-                      status: marks[p.id] || "Not marked",
-                    })),
-                    "attendance",
-                  )
-                }
-              >
-                <Download size={14} /> Export
-              </button>
-              {manage && (
-                <>
-                  <button
-                    className="button light"
-                    onClick={() =>
-                      setMarks({
-                        ...marks,
-                        ...Object.fromEntries(
-                          people.map((p) => [p.id, "Present"]),
-                        ),
-                      })
-                    }
-                  >
-                    Mark all present
-                  </button>
-                  <button
-                    className="button dark"
-                    disabled={busy || !people.some((p) => marks[p.id])}
-                    onClick={async () => {
-                      setBusy(true);
-                      try {
-                        await api("/attendance", "POST", {
-                          date: day,
-                          period: "Daily",
-                          records: people
-                            .filter((p) => marks[p.id])
-                            .map((p) => ({
-                              [kind === "students"
-                                ? "studentId"
-                                : "employeeId"]: p.id,
-                              status: marks[p.id],
-                            })),
-                        });
-                        notify("Attendance saved.");
-                        refresh();
-                      } catch (e: any) {
-                        notify(e.message);
-                      } finally {
-                        setBusy(false);
-                      }
-                    }}
-                  >
-                    {busy ? "Saving…" : "Save attendance"} <Check size={16} />
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-        </>
-      ) : (
-        <Empty
-          title="No people in this view yet."
-          text="Add records or choose another class to begin."
-        />
-      )}
-    </section>
   );
 }
 function SettingsPage({

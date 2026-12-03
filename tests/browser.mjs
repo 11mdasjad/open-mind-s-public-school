@@ -416,8 +416,8 @@ try {
     }
     if(kind==='employee'){
       assert.equal(await navigation.getByRole('button',{name:'Inventory',exact:true}).count(),0);
-      await member.getByRole('button',{name:'Check in',exact:true}).click();await member.getByText('You’re checked in.',{exact:true}).waitFor();
-      await member.getByRole('button',{name:'Check out',exact:true}).click();await member.getByText('Your day is recorded.',{exact:true}).waitFor();
+      await member.getByRole('heading',{name:'My attendance today',exact:true}).waitFor();
+      assert.equal(await member.getByRole('button',{name:/Check in|Check out/}).count(),0);
       await navigation.getByRole('button',{name:'My profile',exact:true}).click();await member.getByRole('heading',{name:'Browser Employee',exact:true}).waitFor();
     }
     await member.goto('http://127.0.0.1:3101/#/'+kind+'/overview');await member.locator('.member-welcome').waitFor().catch(async e=>{await member.screenshot({path:'test-results/role-failure.png',fullPage:true});console.error(member.url(),await member.locator('body').innerText());throw e});await member.setViewportSize({width:390,height:844});await member.waitForTimeout(450);

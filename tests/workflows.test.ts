@@ -520,7 +520,7 @@ test("school workflows, validation and account isolation", async (t) => {
     },
   );
   await t.test(
-    "attendance upserts, future dates, scope, check in and check out",
+    "attendance upserts, future dates, scope and disabled self check-in",
     async () => {
       const payload = {
         date: "2026-01-01",
@@ -580,7 +580,7 @@ test("school workflows, validation and account isolation", async (t) => {
             teacherClient,
           )
         ).status,
-        200,
+        403,
       );
       assert.equal(
         (
@@ -591,7 +591,7 @@ test("school workflows, validation and account isolation", async (t) => {
             teacherClient,
           )
         ).status,
-        409,
+        403,
       );
       assert.equal(
         (
@@ -602,7 +602,7 @@ test("school workflows, validation and account isolation", async (t) => {
             teacherClient,
           )
         ).status,
-        200,
+        403,
       );
     },
   );

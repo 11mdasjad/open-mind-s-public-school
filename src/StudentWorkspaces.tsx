@@ -1,3 +1,4 @@
+import {canMarkEmployeeAttendance} from '../shared/employee-attendance';
 import {useEffect, useMemo, useState, type ReactNode} from 'react';
 import {ArrowLeft, ArrowRight, Check, CalendarDays} from 'lucide-react';
 import {api, today} from './api';
@@ -47,7 +48,7 @@ export function AttendanceWorkspace({user,staffAttendance}:{user:Row;staffAttend
   const byDate=useMemo(()=>{const map=new Map<string,Row[]>();for(const row of records)map.set(row.date,[...(map.get(row.date)||[]),row]);return map;},[records]);
   if(staff)return <><button className="small-button" onClick={()=>setStaff(false)}><ArrowLeft size={15}/> Student attendance</button>{staffAttendance}</>;
   return <section className={`data-panel register-workspace${mobileApp?' apk-class-attendance':''}`}>
-    <div className="rw-heading"><div><h2>{selected?`${selected} attendance`:'Class attendance'}</h2><p>{mobileApp?'P = Present · A = Absent · L = Leave. Tap again to undo an unsaved mark, then save attendance.':'Choose a class and date. Tap P (present), A (absent) or Leave, then save attendance.'}</p></div>{!['Student','Parent'].includes(user.role)&&<button className="small-button" onClick={()=>changeView(()=>setStaff(true))}>Staff / my attendance</button>}</div>
+    <div className="rw-heading"><div><h2>{selected?`${selected} attendance`:'Class attendance'}</h2><p>{mobileApp?'P = Present · A = Absent · L = Leave. Tap again to undo an unsaved mark, then save attendance.':'Choose a class and date. Tap P (present), A (absent) or Leave, then save attendance.'}</p></div>{!['Student','Parent'].includes(user.role)&&<button className="small-button" onClick={()=>changeView(()=>setStaff(true))}>{canMarkEmployeeAttendance(user.role)?'Employee attendance':'My attendance'}</button>}</div>
     {(rosterError||error)&&<p role="alert" className="error rw-pad">{rosterError||error} <button className="small-button" onClick={()=>setRevision(v=>v+1)}>Retry</button></p>}
     {!rosterLoading&&!rosterError&&!roster.length&&['Teacher','Class Teacher'].includes(user.role)&&<p className="rw-pad">No assigned students yet. Ask your administrator to map your class, section and academic session in Classes & subjects.</p>}
     {rosterLoading?<p className="rw-pad" role="status">Loading class register…</p>:!selected?<ClassCards roster={roster} onSelect={name=>{setSelected(name);setSection('');setSearch('');}} purpose="attendance" assignedOnly={['Teacher','Class Teacher'].includes(user.role)}/>:<>

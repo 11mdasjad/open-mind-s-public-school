@@ -125,6 +125,37 @@ test('People and Sharing: generation, access, duplicates, mapping and password r
     await db.auditLog.create({data:{actorId:first.userId,action:'create',entity:'student',entityId:selfCreated.id}});
     assert.equal((await request('/students','GET',undefined,teacher)).data.some((s:any)=>s.id===selfCreated.id),true);
     assert.equal((await request('/attendance','POST',{date:'2026-01-01',records:[{studentId:selfCreated.id,status:'Present'}]},teacher)).status,403);
+    // Employee attendance is admin/principal managed; student marking stays section-scoped.
+    const staffDay='2026-02-03';
+    const employeeMark=(status:string,employeeId=employee.id,period='Daily')=>({date:staffDay,period,records:[{employeeId,status}]});
+    const staffClients:Record<string,Client>={};
+    for(const role of ['Principal','School Admin','HR Manager','Vice Principal','Employee']){
+      const email=role.toLowerCase().replaceAll(' ','-')+'@staff-test.invalid';
+      await db.user.create({data:{email,name:role,role,passwordHash:await bcrypt.hash(password,4)}});
+      staffClients[role]=await login(email,password,role==='Principal'||role==='Vice Principal'?'principal':role==='School Admin'?'admin':role==='HR Manager'?'hr':'employee');
+    }
+    assert.equal((await request('/attendance','POST',employeeMark('Present'),admin)).status,200);
+    const savedStaff=await db.attendance.findUniqueOrThrow({where:{personKey_date_period:{personKey:employee.id,date:staffDay,period:'Daily'}}});
+    assert.equal((await request('/attendance','POST',employeeMark('Absent'),staffClients.Principal)).status,200,'Principal can record staff despite view-only student attendance permission');
+    assert.equal((await request('/attendance','POST',employeeMark('Leave'),staffClients['School Admin'])).status,200);
+    for(const client of [teacher,staffClients['HR Manager'],staffClients['Vice Principal'],staffClients.Employee]){
+      assert.equal((await request('/attendance','POST',employeeMark('Present'),client)).status,403);
+      for(const action of ['in','out'])assert.equal((await request('/attendance/check','POST',{action},client)).status,403);
+    }
+    assert.equal((await request('/attendance/check','POST',{action:'in'},admin)).status,403);
+    for(const status of ['Late','Half Day'])assert.equal((await request('/attendance','POST',employeeMark(status),admin)).status,400);
+    assert.equal((await request('/attendance','POST',employeeMark('Present',employee.id,'Period 1'),admin)).status,400);
+    assert.equal((await request('/attendance','POST',employeeMark('Present','missing-employee'),admin)).status,400);
+    const finalStaff=await db.attendance.findUniqueOrThrow({where:{id:savedStaff.id}});
+    assert.equal(finalStaff.status,'Leave');assert.equal(finalStaff.checkIn,null);assert.equal(finalStaff.checkOut,null);
+    const secondEmployee=await db.employee.findUniqueOrThrow({where:{userId:second.userId}});
+    assert.equal((await request('/attendance','POST',employeeMark('Present',secondEmployee.id),admin)).status,200);
+    const own=(await request('/attendance/self','GET',undefined,teacher)).data;
+    assert.equal(own.find((r:any)=>r.date===staffDay)?.status,'Leave');assert.ok(own.every((r:any)=>r.employeeId===employee.id));
+    assert.equal((await request('/portal-summary','GET',undefined,teacher)).data.attendance.find((r:any)=>r.date===staffDay)?.status,'Leave');
+    assert.ok(!(await request('/attendance','GET',undefined,staffClients['HR Manager'])).data.some((r:any)=>r.employeeId),'HR cannot read other staff attendance');
+    assert.equal((await request('/attendance','POST',{date:staffDay,records:[{studentId:batchStudents[0].id,status:'Present'},{employeeId:employee.id,status:'Present'}]},teacher)).status,403);
+    assert.equal(await db.attendance.count({where:{personKey:batchStudents[0].id,date:staffDay}}),0,'Rejected mixed staff/student batch is atomic');
     const tokenHash=createHash('sha256').update('old-reset').digest('hex');await db.passwordReset.create({data:{tokenHash,userId:first.userId,expiresAt:new Date(Date.now()+60000)}});
     const reset=await request(`/users/${first.userId}/generated-credentials`,'POST',{},admin);assert.equal(reset.status,200,JSON.stringify(reset.data));assert.match(reset.data.credentials.password,/^[1-9][0-9]{7}$/);
     assert.equal((await request('/auth/me','GET',undefined,teacher)).status,401);assert.equal(await db.passwordReset.count({where:{userId:first.userId}}),0);

@@ -1,3 +1,4 @@
+import {canMarkEmployeeAttendance} from '../shared/employee-attendance.js';
 import {appendAdjustment} from './fee-office-core.js';
 import { z } from "zod";
 import { db } from "./db.js";
@@ -136,8 +137,7 @@ export function registerExtensions(
         rows = (
           await db.attendance.findMany({
             where:
-              admins.includes(req.account.role) ||
-              req.account.role === "HR Manager"
+              canMarkEmployeeAttendance(req.account.role)
                 ? {}
                 : {
                     OR: [
@@ -152,8 +152,6 @@ export function registerExtensions(
           Date: a.date,
           Period: a.period,
           Status: a.status,
-          CheckIn: a.checkIn?.toISOString() || "",
-          CheckOut: a.checkOut?.toISOString() || "",
         }));
       } else {
         rows = (await scopedEntries(req, module)).map((r: any) => ({
@@ -619,7 +617,7 @@ export function registerExtensions(
       res.json(
         e
           ? await db.attendance.findMany({
-              where: { employeeId: e.id },
+              where: { employeeId: e.id, period: "Daily" },
               orderBy: { date: "desc" },
               take: 366,
             })

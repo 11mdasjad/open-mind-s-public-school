@@ -1,4 +1,14 @@
-# Open Mind School APK 1.6.1
+# Open Mind School APK 1.7.0
+
+## Version 1.7.0 — Admin/Principal employee attendance
+
+Only Super Admin, School Admin and Principal can mark employees Present, Absent
+or Leave. The staff register uses labelled status icons, keeps unsaved edits on
+errors, and saves only changed rows. Teachers and other staff have read-only
+personal status and history, including a dashboard card refreshed on focus and
+every minute. Check-in/out controls are removed and the legacy endpoint rejects
+writes, including requests from older APKs. Student attendance access is unchanged.
+Version code 16 uses the existing school signing key.
 
 ## Version 1.6.1 — Teacher student access
 
@@ -85,7 +95,7 @@ project. It retains the Android WebView package and existing backend; it is not
 a React Native/Expo rewrite and does not claim to be an EAS build.
 
 - Application ID: `in.openmindspublicschool.app`
-- Version: `1.6.1`, versionCode `15`
+- Version: `1.7.0`, versionCode `16`
 - Launcher icon: the original school logo, shared with the login screen, on a white adaptive background.
 - API origin: `https://www.openmindspublicschool.in`
 - Android 8+; signed with the same local release key as version 1.0.

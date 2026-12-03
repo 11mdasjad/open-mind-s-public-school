@@ -1,3 +1,4 @@
+import {canMarkEmployeeAttendance,employeeAttendanceManagers,employeeAttendanceStatuses} from '../shared/employee-attendance.js';
 import {registerPeopleRoutes, generateSchoolPassword} from './people.js';
 import {registerFeeOffice} from './fee-office.js';
 import {saveVersion,serial,FeeOfficeError} from './fee-office-core.js';
@@ -394,7 +395,8 @@ app.use("/api", (req: Request, res: Response, next: NextFunction) => {
         .json({ error: "Session verification failed. Refresh and try again." });
     const module=moduleForPath(req.path);
     if(module){const level=req.account.permissions[module]||'none';const selfAction=(req.path.startsWith('/fees/')&&req.path.endsWith('/order'))||req.path==='/payments/verify'||req.path.startsWith('/workflow/submit')||req.path.startsWith('/workflow/')&&req.path.endsWith('/cancel');
-      if(level==='none'||(!['GET','HEAD'].includes(req.method)&&level!=='manage'&&!selfAction))return res.status(403).json({error:'Your role does not have permission for this module or action.'});}
+      const employeeAttendanceWrite=req.path==='/attendance'&&req.method==='POST'&&canMarkEmployeeAttendance(req.account.role)&&Array.isArray(req.body?.records)&&req.body.records.length>0&&req.body.records.every((r:any)=>r&&typeof r.employeeId==='string'&&!r.studentId);
+      if(level==='none'||(!['GET','HEAD'].includes(req.method)&&level!=='manage'&&!selfAction&&!employeeAttendanceWrite))return res.status(403).json({error:'Your role does not have permission for this module or action.'});}
     next();
   })().catch(next);
 });
@@ -1074,7 +1076,7 @@ router.get(
     res.json(
       await db.attendance.findMany({
         where: {
-          ...(privileged(req.account) || req.account.role === "HR Manager"
+          ...(canMarkEmployeeAttendance(req.account.role)
             ? {}
             : {
                 OR: [
@@ -1124,8 +1126,13 @@ router.post(
       if (!!r.studentId === !!r.employeeId)
         fail(400, "Choose one person type.");
       if (r.studentId && !registeredIds.has(r.studentId) && !draftIds.has(r.studentId)) fail(403,'Student is outside your authorised records.');
-      if (r.employeeId) permit(req, [...admins, "HR Manager"]);
+      if (r.employeeId) {
+        permit(req, employeeAttendanceManagers);
+        if(d.period!=='Daily'||!employeeAttendanceStatuses.includes(r.status as any))fail(400,'Employee attendance supports Daily Present, Absent or Leave only.');
+      }
     }
+    const employeeIds=d.records.flatMap(r=>r.employeeId?[r.employeeId]:[]);
+    if(employeeIds.length&&await db.employee.count({where:{id:{in:employeeIds},archived:false}})!==employeeIds.length)fail(400,'Choose active employees.');
     // One insert batch and at most five status updates, rather than an upsert per child.
     // Keep the whole register atomic, and preserve existing IDs and check-in/out times.
     const records=d.records.map(r=>({...r,studentId:r.studentId&&draftIds.has(r.studentId)?null:r.studentId,personKey:r.studentId||r.employeeId!,date:d.date,period:d.period,markedBy:req.account.id}));
@@ -1138,44 +1145,10 @@ router.post(
     res.json({ ok: true });
   }),
 );
-router.post(
-  "/attendance/check",
-  wrap(async (req, res) => {
-    const { action } = z
-      .object({ action: z.enum(["in", "out"]) })
-      .parse(req.body);
-    const employee = await db.employee.findUnique({
-      where: { userId: req.account.id },
-    });
-    if (!employee) fail(403, "An employee profile is required.");
-    const key = { personKey: employee!.id, date: date(), period: "Daily" };
-    const prior = await db.attendance.findUnique({
-      where: { personKey_date_period: key },
-    });
-    if (action === "in") {
-      if (prior?.checkIn) fail(409, "Already checked in today.");
-      await db.attendance.upsert({
-        where: { personKey_date_period: key },
-        create: {
-          ...key,
-          employeeId: employee!.id,
-          checkIn: new Date(),
-          status: "Present",
-          markedBy: req.account.id,
-        },
-        update: { checkIn: new Date(), status: "Present" },
-      });
-    } else {
-      if (!prior?.checkIn || prior.checkOut)
-        fail(400, "Check in first, or checkout is already recorded.");
-      await db.attendance.update({
-        where: { id: prior.id },
-        data: { checkOut: new Date() },
-      });
-    }
-    res.json({ ok: true });
-  }),
-);
+// Retain an explicit denial for older APKs; self check-in must never overwrite staff marks.
+router.post('/attendance/check',wrap(async(_req,res)=>{
+  res.status(403).json({error:'Employee attendance is recorded only by Admin or Principal. Check-in and check-out are disabled.'});
+}));
 router.get(
   "/fees",
   wrap(async (req, res) => {

@@ -46,7 +46,7 @@ Student fields: `name,email,dob,gender,className,section,session,parentName,pare
 | --------- | ----------------------------------- | ---------------------------------------------------------------------------------- |
 | GET       | `/attendance?date=YYYY-MM-DD`       | Scoped register                                                                    |
 | POST      | `/attendance`                       | date, period, records[{studentId OR employeeId,status}]; unique person/date/period |
-| POST      | `/attendance/check`                 | Own employee check-in/out; action `in` or `out`                                    |
+| POST      | `/attendance/check`                 | Disabled; returns 403. Employee attendance is marked by Admin/Principal                                    |
 | GET       | `/attendance/self`                  | Own employee attendance history                                                    |
 | GET, POST | `/exams`                            | Scoped list and authorized creation                                                |
 | POST      | `/exams/:id/marks`                  | studentId, score, remarks; assigned class and max-mark validation                  |
@@ -191,3 +191,11 @@ Migration `202611130001_draft_student_fees` permits invoices to reference import
 
 - `GET /api/users/class-mappings`: Super Admin only; lists actual class/section/session groups with counts, current mappings and active teachers.
 - `PUT /api/users/class-mappings`: `{className, section, session, teacherId}`. Assigns or reassigns that exact group. Empty section/session values explicitly target imported records with those fields missing; they never act as wildcards.
+
+Employee records sent to `POST /attendance` require Super Admin, School Admin or
+Principal, an active employee ID, period `Daily`, and status `Present`, `Absent` or
+`Leave`. Principal may write employee-only batches without receiving student
+attendance write permission. Other roles cannot bypass this restriction through
+a mixed batch or `/attendance/check`. `/attendance/self` returns only the
+requesting employee’s Daily history. Legacy timestamps remain stored but are not
+used as attendance controls or included in current attendance exports.
