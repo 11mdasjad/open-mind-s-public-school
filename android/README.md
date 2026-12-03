@@ -1,4 +1,11 @@
-# Open Mind School APK 1.7.1
+# Open Mind School APK 1.7.2
+
+## Version 1.7.2 — Review and edit recorded attendance
+
+A date with saved employee attendance opens in review mode with an Edit attendance
+button. Admin/Principal can edit, cancel or save changes; saving returns to review
+mode. Dates without records remain ready for first marking. Staff can choose a
+date or select a date from their personal history to view that day's status.
 
 ## Version 1.7.1 — Undo employee attendance
 
@@ -102,7 +109,7 @@ project. It retains the Android WebView package and existing backend; it is not
 a React Native/Expo rewrite and does not claim to be an EAS build.
 
 - Application ID: `in.openmindspublicschool.app`
-- Version: `1.7.1`, versionCode `17`
+- Version: `1.7.2`, versionCode `18`
 - Launcher icon: the original school logo, shared with the login screen, on a white adaptive background.
 - API origin: `https://www.openmindspublicschool.in`
 - Android 8+; signed with the same local release key as version 1.0.

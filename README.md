@@ -331,3 +331,7 @@ a failed request. Existing historical records and legacy timestamps are preserve
 Click an employee’s selected status again to clear it, including a saved mark,
 then choose Save employee attendance. The cleared date shows Not marked in the
 teacher’s portal; other dates keep their saved status.
+
+Dates with saved employee marks open in review mode. Choose Edit attendance before
+changing them, then Save changes; Cancel edit restores the saved selections.
+Staff can select dates directly from My attendance history as well as the date picker.

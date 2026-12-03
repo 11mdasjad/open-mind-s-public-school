@@ -50,28 +50,45 @@ try{
   if(role==='Super Admin'||role==='Principal'){
    const first=workspace.getByRole('group',{name:'Employee attendance for First Teacher',exact:true});
    await expect(first.getByRole('button',{name:'Present',exact:true})).toHaveAttribute('aria-pressed','true');
+   await expect(first.getByRole('button',{name:'Present',exact:true})).toBeDisabled();
+   await expect(workspace.getByText('Attendance already recorded',{exact:false})).toContainText(day);
+   await workspace.getByRole('button',{name:'Edit attendance',exact:true}).click();
+   await expect(first.getByRole('button',{name:'Present',exact:true})).toBeEnabled();
    const second=workspace.getByRole('group',{name:'Employee attendance for Second Teacher'});
    for(const status of ['Present','Absent','Leave']){
     await second.getByRole('button',{name:status,exact:true}).click();
     await expect(second.getByRole('button',{name:status,exact:true})).toHaveAttribute('aria-pressed','true');
     await second.getByRole('button',{name:status,exact:true}).click();
     await expect(second.locator('[aria-pressed=true]')).toHaveCount(0);
-    await expect(workspace.getByRole('button',{name:'Save employee attendance',exact:true})).toBeDisabled();
+    await expect(workspace.getByRole('button',{name:/^(Save employee attendance|Save changes)$/})).toBeDisabled();
    }
    await workspace.getByRole('group',{name:'Employee attendance for Second Teacher'}).getByRole('button',{name:'Absent',exact:true}).click();
    await workspace.getByRole('group',{name:'Employee attendance for School Employee'}).getByRole('button',{name:'Leave',exact:true}).click();
-   failNextSave=true;await workspace.getByRole('button',{name:'Save employee attendance',exact:true}).click();
+   failNextSave=true;await workspace.getByRole('button',{name:/^(Save employee attendance|Save changes)$/}).click();
    await expect(workspace.getByRole('alert')).toContainText('Your selections are still here');
-   await workspace.getByRole('button',{name:'Save employee attendance',exact:true}).click();
+   await workspace.getByRole('button',{name:/^(Save employee attendance|Save changes)$/}).click();
    await expect(workspace.locator('.ea-message')).toContainText('Employee attendance saved');
    assert.deepEqual(posts[0].records,[{employeeId:'e2',status:'Absent'},{employeeId:'e3',status:'Leave'}]);
    await expect(first.getByRole('button',{name:'Present',exact:true})).toHaveAttribute('aria-pressed','true');
    assert.equal(posts[0].records.some(r=>r.employeeId==='e1'),false,'Saved rows are not silently resubmitted');
    for(const width of directory==='dist-mobile'?[320,390]:[1280]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`${role} ${width}px overflow`);}
    await page.screenshot({path:`test-results/employee-attendance-${directory}-${kind}.png`,fullPage:true});
-   const save=workspace.getByRole('button',{name:'Save employee attendance',exact:true});
+   // Returning to a saved date requires explicit edit; a fresh date stays markable.
+   await workspace.getByLabel('Employee attendance date').fill(pastDay(3));
+   await expect(first.getByRole('button',{name:'Present',exact:true})).toBeEnabled();
+   await expect(workspace.getByRole('button',{name:'Edit attendance',exact:true})).toHaveCount(0);
+   await workspace.getByLabel('Employee attendance date').fill(day);
+   await expect(first.getByRole('button',{name:'Present',exact:true})).toBeDisabled();
+   await workspace.getByRole('button',{name:'Edit attendance',exact:true}).click();
+   await first.getByRole('button',{name:'Absent',exact:true}).click();
+   page.once('dialog',dialog=>dialog.accept());
+   await workspace.getByRole('button',{name:'Cancel edit',exact:true}).click();
+   await expect(first.getByRole('button',{name:'Present',exact:true})).toHaveAttribute('aria-pressed','true');
+   await expect(first.getByRole('button',{name:'Present',exact:true})).toBeDisabled();
+   const save=workspace.getByRole('button',{name:/^(Save employee attendance|Save changes)$/});
    for(const status of ['Present','Absent','Leave']){
-    if(status!=='Present'){await first.getByRole('button',{name:status,exact:true}).click();await save.click();await expect(first.getByRole('button',{name:status,exact:true})).toHaveAttribute('aria-pressed','true');}
+    await workspace.getByRole('button',{name:'Edit attendance',exact:true}).click();
+    if(status!=='Present'){await first.getByRole('button',{name:status,exact:true}).click();await save.click();await expect(first.getByRole('button',{name:status,exact:true})).toHaveAttribute('aria-pressed','true');await workspace.getByRole('button',{name:'Edit attendance',exact:true}).click();}
     await first.getByRole('button',{name:status,exact:true}).click();
     await expect(first.locator('[aria-pressed=true]')).toHaveCount(0);
     await expect(workspace.getByText('Clear attendance · unsaved')).toBeVisible();
@@ -83,12 +100,14 @@ try{
     await expect(workspace.locator('.ea-own-status').getByText('Not marked',{exact:true})).toBeVisible();
     await workspace.getByRole('button',{name:'Employees',exact:true}).click();
    }
+   await workspace.getByRole('button',{name:'Edit attendance',exact:true}).click();
    await first.getByRole('button',{name:'Present',exact:true}).click();await save.click();
    await expect(first.getByRole('button',{name:'Present',exact:true})).toHaveAttribute('aria-pressed','true');
    await workspace.getByRole('button',{name:'My attendance',exact:true}).click();
   }else{
    await expect(workspace.getByRole('button',{name:'Employees',exact:true})).toHaveCount(0);
-   await expect(workspace.getByRole('button',{name:'Save employee attendance'})).toHaveCount(0);
+   await expect(workspace.getByRole('button',{name:/^(Save employee attendance|Save changes)$/})).toHaveCount(0);
+   await expect(workspace.getByRole('button',{name:'Edit attendance',exact:true})).toHaveCount(0);
    assert.equal(posts.length,0);
   }
   await expect(workspace.locator('.ea-own-status').getByText('Present',{exact:true})).toBeVisible();
@@ -99,6 +118,9 @@ try{
    await expect(workspace.locator('.ea-own-status').getByText(status,{exact:true})).toBeVisible();
    await expect(workspace.locator('.ea-own-status')).toContainText(pastDay(offset));
   }
+  await workspace.getByLabel('Employee attendance date').fill(day);
+  await workspace.getByRole('button',{name:`View attendance for ${day}`,exact:true}).click();
+  await expect(workspace.locator('.ea-own-status').getByText('Present',{exact:true})).toBeVisible();
   await workspace.getByLabel('Employee attendance date').fill(pastDay(3));
   await expect(workspace.locator('.ea-own-status').getByText('Not marked',{exact:true})).toBeVisible();
   assert.deepEqual(errors,[]);
