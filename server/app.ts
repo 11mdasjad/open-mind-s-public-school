@@ -1407,7 +1407,9 @@ async function scopedEntries(req: Request, module: string) {
     return rows;
   const students = await allowedStudents(req),
     ids = students.map((s) => s.id),
-    classes = students.map((s) => `${s.className}/${s.section}`);
+    classes = ["Teacher", "Class Teacher"].includes(req.account.role)
+      ? (await teacherAssignments(req)).map(row=>`${row.title}/${String(row.data.section||'')}`)
+      : students.map((s) => `${s.className}/${s.section}`);
   if (
     ["Teacher", "Class Teacher"].includes(req.account.role) &&
     ["academics", "homework", "timetable", "submissions"].includes(module)
@@ -1508,6 +1510,7 @@ async function saveEntry(req: Request, res: Response) {
     shape[f.key] = field;
   }
   const d: Record<string, any> = z.object(shape).strict().parse(req.body);
+  if(module==='homework')d.section=String(d.section||'');
   const prior = req.params.id
     ? await db.entry.findUnique({ where: { id: req.params.id } })
     : null;
@@ -1539,8 +1542,8 @@ async function saveEntry(req: Request, res: Response) {
   if (
     ["Teacher", "Class Teacher"].includes(req.account.role) &&
     ["timetable", "homework"].includes(module) &&
-    !(await allowedStudents(req)).some(
-      (s) => s.className === d.className && s.section === d.section,
+    !(await teacherAssignments(req)).some(
+      row => classKey(row.title) === classKey(d.className) && String(row.data.section||'') === String(d.section||''),
     )
   )
     fail(403, "Class is not assigned to you.");

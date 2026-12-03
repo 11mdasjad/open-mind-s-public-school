@@ -347,7 +347,7 @@ export function Portal({
         : ["attendance","fees","feeStructures","audit","settings", "reports","approvals","notifications","permissions","analytics","paymentVerifications"].includes(tab)
           ? Promise.resolve([])
           : api(
-              pathFor(tab) +
+              (tab === "students" && ["Teacher","Class Teacher"].includes(user.role) ? "/students/register" : pathFor(tab)) +
                 (tab === "attendance" ? `?date=${dateFilter}` : ""),
             );
     p.then((d) => {
@@ -440,7 +440,7 @@ export function Portal({
         .filter(Boolean),
     ),
   ];
-  const studentClassGroups = studentGroups(displayRows as any);
+  const studentClassGroups = studentGroups(displayRows as any).filter(group=>!["Teacher","Class Teacher"].includes(user.role)||group.count>0);
   const addEmployee = () => setModal({type:'form',title:'Add employee',fields:employeeFields,endpoint:'/employees',module:'employees',defaults:{joiningDate:today()}});
   const editStudentDraft = (student: Row) =>
     setModal({

@@ -1,4 +1,13 @@
-# Open Mind School APK 1.6.0
+# Open Mind School APK 1.6.1
+
+## Version 1.6.1 — Teacher student access
+
+Teachers now see their assigned imported children in Student records, with only
+populated assigned class cards. Website teacher dashboard totals also include
+imported children. Class assignments authorize homework even before student login
+registration, including classes with no section. Attendance keeps its exact
+class/section/session scope. Existing teacher credentials remain unchanged.
+Version code 15 uses the existing school signing key.
 
 ## Version 1.6.0 — Nursery and One sections
 
@@ -76,7 +85,7 @@ project. It retains the Android WebView package and existing backend; it is not
 a React Native/Expo rewrite and does not claim to be an EAS build.
 
 - Application ID: `in.openmindspublicschool.app`
-- Version: `1.6.0`, versionCode `14`
+- Version: `1.6.1`, versionCode `15`
 - Launcher icon: the original school logo, shared with the login screen, on a white adaptive background.
 - API origin: `https://www.openmindspublicschool.in`
 - Android 8+; signed with the same local release key as version 1.0.

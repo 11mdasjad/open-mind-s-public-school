@@ -96,7 +96,7 @@ export const modules: Record<string, Module> = {
     fields: [
       f("title", "Assignment title"),
       f("className", "Class"),
-      f("section", "Section"),
+      f("section", "Section (leave blank if none)", "text", false),
       f("subject", "Subject"),
       f("dueDate", "Due date", "date"),
       f("instructions", "Instructions", "textarea"),

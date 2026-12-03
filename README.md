@@ -311,3 +311,10 @@ Records awaiting section placement remain accessible in a **Section pending**
 group. Super Admin → People and Sharing → Assign classes & sections maps each
 class/section/session to a teacher, including empty groups created in Academic
 setup. Teacher access takes effect on the next request.
+
+Teacher Student records now uses the scoped combined student register, so name-only
+imports appear before login registration. Teacher dashboard totals include these
+children, and homework authorization follows class assignments even when a class
+has no registered student accounts. Classes without sections can leave the
+homework section blank. Run `node tests/teacher-roster.browser.mjs` after building
+web and Android assets to verify teacher roster and attendance UI with fixtures.

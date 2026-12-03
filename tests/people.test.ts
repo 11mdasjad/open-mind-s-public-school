@@ -58,6 +58,17 @@ test('People and Sharing: generation, access, duplicates, mapping and password r
     const mapping=await request('/records/academics','POST',{title:'Class 1',session:'2026–2027',section:'A',subjects:'English, Hindi',teacherId:employee.id},admin);
     assert.equal(mapping.status,201,JSON.stringify(mapping.data));
     const roster=await request('/attendance/roster','GET',undefined,teacher);assert.deepEqual(roster.data.map((s:any)=>s.id),[a.id]);
+    const register=await request('/students/register','GET',undefined,teacher);
+    assert.deepEqual(register.data.map((s:any)=>s.id),[a.id]);
+    assert.equal((await request('/portal-summary','GET',undefined,teacher)).data.assignedStudents,1);
+    assert.equal((await request(`/students/${a.id}/profile?month=2026-01`,'GET',undefined,teacher)).status,200);
+    assert.equal((await request(`/students/${b.id}/profile?month=2026-01`,'GET',undefined,teacher)).status,404);
+    const homework={title:'Assigned section work',className:'Class 1',section:'A',subject:'English',dueDate:'2026-12-04',instructions:'Practice the alphabet.'};
+    assert.equal((await request('/records/homework','POST',homework,teacher)).status,201);
+    assert.equal((await request('/records/homework','POST',{...homework,section:'B'},teacher)).status,403);
+    const sharedHomework=await db.entry.create({data:{module:'homework',title:'Shared assigned work',data:homework}});
+    assert.ok((await request('/records/homework','GET',undefined,teacher)).data.some((r:any)=>r.id===sharedHomework.id));
+
     assert.equal((await request('/attendance','POST',{date:'2026-01-01',records:[{studentId:a.id,status:'Present'}]},teacher)).status,200);
     for(const student of [b,c])assert.equal((await request('/attendance','POST',{date:'2026-01-01',records:[{studentId:student.id,status:'Present'}]},teacher)).status,403);
     assert.equal((await request('/attendance/register?className=Class%201&month=2026-01','GET',undefined,teacher)).data.records.length,1);
@@ -90,6 +101,7 @@ test('People and Sharing: generation, access, duplicates, mapping and password r
     assert.equal((await request('/users/class-mappings','PUT',blankMapping,admin)).status,200);
     assert.equal(await db.entry.count({where:{module:'academics',title:'Nursery',archived:false}}),1);
     assert.deepEqual((await request('/attendance/roster','GET',undefined,teacher)).data.map((s:any)=>s.id),[unsectioned.id]);
+    assert.equal((await request('/records/homework','POST',{...homework,className:'Nursery',section:''},teacher)).status,201);
     assert.equal((await request('/attendance','POST',{date:'2026-01-01',records:[{studentId:unsectioned.id,status:'Present'}]},teacher)).status,200);
     const otherSession=await db.entry.create({data:{module:'studentDrafts',title:'Different session',data:{name:'Different session',className:'Nursery',section:'',session:'2026–2027'}}});
     assert.equal((await request('/attendance','POST',{date:'2026-01-01',records:[{studentId:otherSession.id,status:'Present'}]},teacher)).status,403);
