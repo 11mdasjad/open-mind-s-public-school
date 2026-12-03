@@ -1,3 +1,4 @@
+import {registerAttendanceSharing} from './attendance-sharing.js';
 import {canMarkEmployeeAttendance,employeeAttendanceManagers,employeeAttendanceStatuses} from '../shared/employee-attendance.js';
 import {registerPeopleRoutes, generateSchoolPassword} from './people.js';
 import {registerFeeOffice} from './fee-office.js';
@@ -396,11 +397,13 @@ app.use("/api", (req: Request, res: Response, next: NextFunction) => {
     const module=moduleForPath(req.path);
     if(module){const level=req.account.permissions[module]||'none';const selfAction=(req.path.startsWith('/fees/')&&req.path.endsWith('/order'))||req.path==='/payments/verify'||req.path.startsWith('/workflow/submit')||req.path.startsWith('/workflow/')&&req.path.endsWith('/cancel');
       const employeeAttendanceWrite=req.path==='/attendance'&&req.method==='POST'&&canMarkEmployeeAttendance(req.account.role)&&Array.isArray(req.body?.records)&&req.body.records.length>0&&req.body.records.every((r:any)=>r&&typeof r.employeeId==='string'&&!r.studentId);
-      if(level==='none'||(!['GET','HEAD'].includes(req.method)&&level!=='manage'&&!selfAction&&!employeeAttendanceWrite))return res.status(403).json({error:'Your role does not have permission for this module or action.'});}
+      const attendanceShareAction=module==='attendance'&&req.method==='POST'&&(/^\/attendance\/shared\/[^/]+$/.test(req.path)||canMarkEmployeeAttendance(req.account.role)&&/^\/attendance\/shares(?:\/[^/]+\/revoke)?$/.test(req.path));
+      if(level==='none'||(!['GET','HEAD'].includes(req.method)&&level!=='manage'&&!selfAction&&!employeeAttendanceWrite&&!attendanceShareAction))return res.status(403).json({error:'Your role does not have permission for this module or action.'});}
     next();
   })().catch(next);
 });
 const router = express.Router();
+registerAttendanceSharing(router,{wrap,fail,audit});
 const studentScope = (req: Request): any =>
   req.account.role === "Student"
     ? { userId: req.account.id }

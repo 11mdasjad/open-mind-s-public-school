@@ -1,3 +1,4 @@
+import {AttendanceSharing} from './AttendanceSharing';
 import {canMarkEmployeeAttendance} from '../shared/employee-attendance';
 import {useEffect, useMemo, useState, type ReactNode} from 'react';
 import {ArrowLeft, ArrowRight, Check, CalendarDays} from 'lucide-react';
@@ -42,16 +43,17 @@ export function AttendanceWorkspace({user,staffAttendance}:{user:Row;staffAttend
   const savedCount=classRoster.filter(student=>dayRecords.has(student.id)).length;
   const dirty=Object.keys(edits).length>0;
   useEffect(()=>{if(dirty)setMessage('');},[dirty]);
-  const changeView=(change:()=>void)=>{if(busy)return;if(dirty&&!window.confirm('Discard unsaved attendance changes?'))return;setEdits({});setMessage('');setSaveError('');change();};
+  const changeView=(change:()=>void)=>{if(busy)return;if((dirty||document.querySelector('[data-shared-dirty=true]'))&&!window.confirm('Discard unsaved attendance changes?'))return;setEdits({});setMessage('');setSaveError('');change();};
   const monthDays=new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).getDate();
   const offset=(new Date(`${month}-01T12:00:00`).getDay()+6)%7;
   const byDate=useMemo(()=>{const map=new Map<string,Row[]>();for(const row of records)map.set(row.date,[...(map.get(row.date)||[]),row]);return map;},[records]);
   if(staff)return <><button className="small-button" onClick={()=>setStaff(false)}><ArrowLeft size={15}/> Student attendance</button>{staffAttendance}</>;
-  return <section className={`data-panel register-workspace${mobileApp?' apk-class-attendance':''}`}>
+  return <>{!['Student','Parent'].includes(user.role)&&<AttendanceSharing user={user}/>}<section className={`data-panel register-workspace${mobileApp?' apk-class-attendance':''}`}>
     <div className="rw-heading"><div><h2>{selected?`${selected} attendance`:'Class attendance'}</h2><p>{mobileApp?'P = Present · A = Absent · L = Leave. Tap again to undo an unsaved mark, then save attendance.':'Choose a class and date. Tap P (present), A (absent) or Leave, then save attendance.'}</p></div>{!['Student','Parent'].includes(user.role)&&<button className="small-button" onClick={()=>changeView(()=>setStaff(true))}>{canMarkEmployeeAttendance(user.role)?'Employee attendance':'My attendance'}</button>}</div>
     {(rosterError||error)&&<p role="alert" className="error rw-pad">{rosterError||error} <button className="small-button" onClick={()=>setRevision(v=>v+1)}>Retry</button></p>}
     {!rosterLoading&&!rosterError&&!roster.length&&['Teacher','Class Teacher'].includes(user.role)&&<p className="rw-pad">No assigned students yet. Ask your administrator to map your class, section and academic session in Classes & subjects.</p>}
-    {rosterLoading?<p className="rw-pad" role="status">Loading class register…</p>:!selected?<ClassCards roster={roster} onSelect={name=>{setSelected(name);setSection('');setSearch('');}} purpose="attendance" assignedOnly={['Teacher','Class Teacher'].includes(user.role)}/>:<>
+    {!rosterLoading&&!rosterError&&!roster.length&&!['Teacher','Class Teacher','Student','Parent'].includes(user.role)&&!canMarkEmployeeAttendance(user.role)&&<p className="rw-pad">Open Attendance sharing above to take attendance for a class assigned to you.</p>}
+    {rosterLoading?<p className="rw-pad" role="status">Loading class register…</p>:!selected?<ClassCards roster={roster} onSelect={name=>{setSelected(name);setSection('');setSearch('');}} purpose="attendance" assignedOnly={!canMarkEmployeeAttendance(user.role)}/>:<>
       <div className="rw-controls"><button className="small-button" disabled={busy} onClick={()=>changeView(()=>setSelected(''))}><ArrowLeft size={14}/>All classes</button><label>Date<input type="date" aria-label="Class attendance date" max={today()} value={day} disabled={busy} onChange={e=>{const value=e.target.value;if(value&&value<=today())changeView(()=>setDay(value));}}/></label><button className="small-button" disabled={busy} onClick={()=>changeView(()=>setDay(today()))}>Today</button><label>Section<select aria-label="Attendance section" value={section} onChange={e=>setSection(e.target.value)}><option value="">Selected group</option>{[...new Set(classRoster.map(s=>s.section).filter(Boolean))].map(name=><option key={name}>{name}</option>)}</select></label><label>Find student<input aria-label="Find attendance student" placeholder="Name, roll or admission no." value={search} onChange={e=>setSearch(e.target.value)}/></label></div>
       <div className="rw-day-heading"><h3>{dayLabel(day)}</h3><span>{classRoster.length} students · {dayRecords.size} saved {dirty&&`· ${Object.keys(edits).length} unsaved changes`}</span></div>
       {message&&<p className="sp-notice rw-pad" role="status">{message}</p>}
@@ -81,7 +83,7 @@ export function AttendanceWorkspace({user,staffAttendance}:{user:Row;staffAttend
       <div className="rw-history"><div className="rw-heading"><div><h3>Daily attendance history</h3><p>Click a day to view or correct its register. P = present, A = absent. Unmarked is not absent.</p></div><label>Month<input type="month" aria-label="Class attendance month" max={today().slice(0,7)} value={month} disabled={busy} onChange={e=>{const value=e.target.value;if(value&&value<=today().slice(0,7))changeView(()=>setDay(value===today().slice(0,7)?today():`${value}-01`));}}/></label></div><div className="rw-calendar">{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=><span key={d}>{d}</span>)}{Array.from({length:offset},(_,i)=><span key={`empty${i}`}/>)}{Array.from({length:monthDays},(_,i)=>{const date=`${month}-${String(i+1).padStart(2,'0')}`, marks=byDate.get(date)||[];return <button key={date} aria-label={`Attendance on ${date}`} aria-pressed={day===date} disabled={date>today()||busy} onClick={()=>changeView(()=>setDay(date))}><strong>{i+1}</strong><span>{marks.length?`${marks.filter(r=>r.status==='Present').length} P · ${marks.filter(r=>r.status==='Absent').length} A`:'—'}</span><small>{marks.length?`${marks.length}/${classRoster.length} saved`:'Unmarked'}</small></button>;})}</div></div>
       </>}
     </>}
-  </section>;
+  </section></>;
 }
 export function FeeWorkspace({onOpen,initialClass=''}:{onOpen:(student:Row)=>void;initialClass?:string}){
   const [revision,setRevision]=useState(0),{roster,error,loading}=useRoster(revision),[selected,setSelected]=useState(initialClass),[query,setQuery]=useState('');

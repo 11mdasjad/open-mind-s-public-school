@@ -1,4 +1,13 @@
-# Open Mind School APK 1.7.2
+# Open Mind School APK 1.8.0
+
+## Version 1.8.0 — Class attendance sharing
+
+Attendance sharing lets a class teacher assign an exact class/section/session and
+date to another active employee. The employee uses Shared with me to mark the
+normal class register. Saved marks appear in student portals. Sharing can be
+withdrawn or reassigned; access expires after the assigned day. Received access
+never grants employee-attendance, student-profile or finance permissions.
+Uses the existing school signing key; no database schema migration is needed.
 
 ## Version 1.7.2 — Review and edit recorded attendance
 
@@ -109,7 +118,7 @@ project. It retains the Android WebView package and existing backend; it is not
 a React Native/Expo rewrite and does not claim to be an EAS build.
 
 - Application ID: `in.openmindspublicschool.app`
-- Version: `1.7.2`, versionCode `18`
+- Version: `1.8.0`, versionCode `19`
 - Launcher icon: the original school logo, shared with the login screen, on a white adaptive background.
 - API origin: `https://www.openmindspublicschool.in`
 - Android 8+; signed with the same local release key as version 1.0.

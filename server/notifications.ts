@@ -34,6 +34,10 @@ export async function emitSchoolNotification(req:any,action:string,entity:string
   if(entity==='invoice'){
     const invoice=await db.invoice.findUnique({where:{id},include:{student:true}});if(invoice?.student)await deliver([invoice.student.userId],eventId,action==='create'?'New fee invoice':'Fee invoice updated',`${invoice.title} · Check your fee ledger for the details.`,'fees',id);return;
   }
+  if(entity==='attendanceShares'){
+    const row=await db.entry.findUnique({where:{id}});if(!row)return;const data=row.data as any;
+    await deliver([data.recipientUserId],eventId,action==='revoke'?'Attendance assignment withdrawn':'Class attendance shared with you',`${data.className} ${data.section} · ${data.date} · ${data.ownerName}`,'attendance');return;
+  }
   if(entity==='attendance'&&action==='mark'){
     const records=req.body.records||[];
     const studentIds=records.map((row:any)=>row.studentId).filter(Boolean), employeeIds=records.map((row:any)=>row.employeeId).filter(Boolean);

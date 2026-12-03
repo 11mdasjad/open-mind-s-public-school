@@ -203,3 +203,26 @@ used as attendance controls or included in current attendance exports.
 Admin/Principal may also send employee status `Not marked` to clear that employee’s
 Daily record for the supplied date. Clears and marks are applied atomically;
 student clear requests are rejected. Other dates and employees are unaffected.
+
+
+### Date-scoped class attendance sharing
+
+- `GET /attendance/shares`: staff-only list of owned classes, eligible recipient
+  names/IDs and assignments sent/received (admins/principal can manage all).
+- `POST /attendance/shares`: `{className, section, session, date, recipientUserId}`;
+  only the assigned teacher with attendance manage access, or Admin/Principal.
+  The exact group/date has one recipient; sharing again replaces that recipient.
+  Dates are today/future; recipients must have an active employee profile and login
+  with attendance access. Received grants cannot be reshared.
+- `POST /attendance/shares/:id/revoke`: owner or Admin/Principal withdraws access.
+- `GET /attendance/shared/:id`: recipient-only, assigned-day-only minimal roster
+  and that date's Daily marks. No student contacts, fees or documents are returned.
+- `POST /attendance/shared/:id`: `{records:[{studentId,status}]}` with Present,
+  Absent or Leave. Class/session, recipient, ownership and date are checked again.
+  Client-supplied date/period or employee records are rejected. A serializable
+  transaction updates the existing register and conflicts with revoke/reassignment.
+  The normal `/attendance` endpoint is not broadened for covering employees.
+
+Assignments use internal `Entry.module=attendanceShares` records, inaccessible
+through generic record APIs. Sharing/revocation and marking are audited; standard
+in-app notifications alert the assigned employee and registered students.

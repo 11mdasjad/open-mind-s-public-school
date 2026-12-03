@@ -11,8 +11,8 @@ android {
         applicationId 'in.openmindspublicschool.app'
         minSdk 26
         targetSdk 35
-        versionCode 18
-        versionName '1.7.2'
+        versionCode 19
+        versionName '1.8.0'
         buildConfigField 'String', 'SCHOOL_ORIGIN', '"https://www.openmindspublicschool.in"'
     }
     buildFeatures { buildConfig true }

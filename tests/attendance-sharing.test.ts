@@ -1,0 +1,70 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import bcrypt from 'bcryptjs';
+import {app} from '../server/app';
+import {db} from '../server/db';
+import {flushActivity} from '../server/activity';
+
+test('date-scoped class attendance sharing, revocation and student portal visibility',async()=>{
+ assert.match(process.env.DATABASE_URL||'',/\/test_people/);
+ const server=app.listen(0,'127.0.0.1');await new Promise<void>(resolve=>server.once('listening',resolve));
+ const origin=`http://127.0.0.1:${(server.address() as any).port}`,password='Test attendance 8742';
+ const day=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
+ const next=new Date(day+'T12:00:00Z');next.setUTCDate(next.getUTCDate()+1);const tomorrow=next.toISOString().slice(0,10);
+ const prior=new Date(day+'T12:00:00Z');prior.setUTCDate(prior.getUTCDate()-1);const yesterday=prior.toISOString().slice(0,10);
+ type Client={cookie?:string;csrf?:string};
+ async function request(path:string,method='GET',body?:any,client:Client={}){const r=await fetch(origin+'/api'+path,{method,headers:{'x-school-request':'1',...(body?{'Content-Type':'application/json'}:{}),...(client.cookie?{cookie:client.cookie}:{}),...(client.csrf?{'x-csrf-token':client.csrf}:{})},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json(),cookie:r.headers.get('set-cookie')?.split(';')[0]};}
+ async function person(name:string,role:string,portal:string,employee=true){const user=await db.user.create({data:{name,email:name+'@fixture.invalid',role,passwordHash:await bcrypt.hash(password,4)}});const e=employee?await db.employee.create({data:{userId:user.id,name,email:user.email,employeeNo:'EMP-'+name,phone:'',department:'School',designation:role,joiningDate:'2026-01-01',qualification:'',details:{}}}):null;const login=await request('/auth/login','POST',{email:user.email,password,portal});assert.equal(login.status,200,JSON.stringify(login.data));return {user,employee:e,client:{cookie:login.cookie,csrf:login.data.csrf}};}
+ try{
+  const admin=await person('admin','Super Admin','admin'),owner=await person('owner','Class Teacher','teacher'),cover=await person('cover','Employee','employee'),other=await person('other','Class Teacher','teacher'),principal=await person('principal','Principal','principal');
+  const pupil=await person('pupil','Student','student',false);
+  const group={className:'Nursery',section:'A',session:'2026–2027'};
+  const mapping=await db.entry.create({data:{module:'academics',title:'Nursery',data:{...group,teacherId:owner.employee!.id}}});
+  const student=await db.student.create({data:{...group,userId:pupil.user.id,parentId:admin.user.id,name:'Fixture Child',email:pupil.user.email,admissionNo:'TEST1',dob:'2022-01-01',gender:'Female',parentName:'Parent',parentEmail:'parent@fixture.invalid',phone:'private-phone',address:'private-address',details:{rollNumber:'1',medical:'private'}}});
+  const draft=await db.entry.create({data:{module:'studentDrafts',title:'Draft Child',data:{...group,name:'Draft Child',phone:'private-draft-phone',details:{rollNumber:'2'}}}});
+  const outside=await db.entry.create({data:{module:'studentDrafts',title:'Outside',data:{...group,section:'B',name:'Outside'}}});
+  const oldSession=await db.entry.create({data:{module:'studentDrafts',title:'Old',data:{...group,session:'2025–2026',name:'Old'}}});
+  const payload={...group,date:day,recipientUserId:cover.user.id};
+  assert.equal((await request('/attendance/shares','POST',payload,other.client)).status,403);
+  assert.equal((await request('/attendance/shares','POST',payload,pupil.client)).status,403);
+  assert.equal((await request('/attendance/shares','POST',payload,{cookie:owner.client.cookie})).status,403);
+  assert.equal((await request('/attendance/shares','POST',{...payload,section:'B'},owner.client)).status,403);
+  assert.equal((await request('/attendance/shares','POST',{...payload,date:yesterday},owner.client)).status,400);
+  assert.equal((await request('/attendance/shares','POST',{...payload,recipientUserId:pupil.user.id},owner.client)).status,400);
+  const created=await request('/attendance/shares','POST',payload,owner.client);assert.equal(created.status,200,JSON.stringify(created.data));const id=created.data.id;
+  assert.equal((await request('/attendance/shares','GET',undefined,cover.client)).data.shares[0].id,id);
+  assert.equal((await request('/attendance/shares','GET',undefined,other.client)).data.shares.length,0);
+  assert.equal((await request('/attendance/shares','GET',undefined,pupil.client)).status,403);
+  assert.equal((await request('/attendance/shared/'+id,'GET',undefined,other.client)).status,403);
+  const roster=await request('/attendance/shared/'+id,'GET',undefined,cover.client);assert.equal(roster.status,200,JSON.stringify(roster.data));assert.deepEqual(roster.data.students.map((s:any)=>s.id).sort(),[student.id,draft.id].sort());assert.equal(JSON.stringify(roster.data).includes('private-'),false);
+  const marks={records:[{studentId:student.id,status:'Present'},{studentId:draft.id,status:'Absent'}]};
+  assert.equal((await request('/attendance/shared/'+id,'POST',{records:[...marks.records,{studentId:outside.id,status:'Present'}]},cover.client)).status,403);
+  assert.equal(await db.attendance.count(),0,'No partial writes');
+  assert.equal((await request('/attendance/shared/'+id,'POST',{records:[{studentId:oldSession.id,status:'Present'}]},cover.client)).status,403);
+  assert.equal((await request('/attendance/shared/'+id,'POST',{...marks,date:tomorrow},cover.client)).status,400);
+  assert.equal((await request('/attendance/shared/'+id,'POST',{records:[{employeeId:owner.employee!.id,status:'Present'}]},cover.client)).status,400);
+  assert.equal((await request('/attendance','POST',{date:day,records:marks.records},cover.client)).status,403,'Sharing never grants normal module write');
+  assert.equal((await request('/attendance/shared/'+id,'POST',marks,cover.client)).status,200);
+  const before=await db.attendance.findFirstOrThrow({where:{personKey:student.id,date:day}});assert.equal(before.markedBy,cover.user.id);
+  assert.equal((await request('/portal-summary','GET',undefined,pupil.client)).data.attendance[0].status,'Present');
+  assert.equal((await request('/attendance/shared/'+id,'POST',{records:[{studentId:student.id,status:'Leave'}]},cover.client)).status,200);
+  assert.equal((await db.attendance.findUniqueOrThrow({where:{id:before.id}})).status,'Leave');
+  assert.equal((await request('/portal-summary','GET',undefined,pupil.client)).data.attendance[0].status,'Leave');
+  assert.equal((await request('/attendance/shares','POST',{...payload,recipientUserId:other.user.id},owner.client)).data.id,id,'Reassignment replaces the date/group grant');
+  assert.equal((await request('/attendance/shared/'+id,'POST',marks,cover.client)).status,403);
+  assert.equal((await request('/attendance/shared/'+id,'GET',undefined,other.client)).status,200);
+  assert.equal((await request('/attendance/shares/'+id+'/revoke','POST',{},cover.client)).status,403);
+  assert.equal((await request('/attendance/shares/'+id+'/revoke','POST',{},owner.client)).status,200);
+  assert.equal((await request('/attendance/shared/'+id,'POST',marks,other.client)).status,403);
+  const future=await request('/attendance/shares','POST',{...payload,date:tomorrow},principal.client);assert.equal(future.status,200);assert.equal((await request('/attendance/shared/'+future.data.id,'GET',undefined,cover.client)).status,403);
+  await request('/attendance/shares','POST',payload,owner.client);
+  await db.entry.update({where:{id:mapping.id},data:{data:{...group,teacherId:other.employee!.id}}});
+  assert.equal((await request('/attendance/shared/'+id,'POST',marks,cover.client)).status,403,'Assignment stops when the sender no longer owns the class');
+  await db.entry.update({where:{id:mapping.id},data:{data:{...group,teacherId:owner.employee!.id}}});
+  await db.entry.update({where:{id},data:{data:{...payload,date:yesterday,ownerName:owner.user.name,recipientName:cover.user.name}}});
+  assert.equal((await request('/attendance/shared/'+id,'POST',marks,cover.client)).status,403,'Date expires');
+  assert.equal(await db.attendance.count({where:{date:day}}),2,'No duplicate attendance rows');
+  assert.ok(await db.entry.count({where:{module:'notifications',userId:cover.user.id,title:'Class attendance shared with you'}}));
+  assert.ok(await db.entry.count({where:{module:'notifications',userId:pupil.user.id,title:'Attendance updated'}}));
+ }finally{await flushActivity();await new Promise<void>(resolve=>server.close(()=>resolve()));await db.$disconnect();}
+});

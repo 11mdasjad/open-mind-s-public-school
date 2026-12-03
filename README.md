@@ -335,3 +335,21 @@ teacher’s portal; other dates keep their saved status.
 Dates with saved employee marks open in review mode. Choose Edit attendance before
 changing them, then Save changes; Cancel edit restores the saved selections.
 Staff can select dates directly from My attendance history as well as the date picker.
+
+
+Class teachers can use Attendance → Attendance sharing to assign their exact
+class/section/session to another active employee for a selected day. The recipient
+opens Shared with me to mark that class's attendance. Administrators and Principal
+can arrange cover for any configured class. Sharing again replaces the recipient;
+Withdraw sharing revokes access. Access is valid only on the assigned date in
+Asia/Kolkata and is checked again on every read/save, including active employment,
+current owner assignment and module access. Recipients cannot reshare received
+classes or gain student-profile, finance or employee-attendance access.
+
+Shared marking writes the normal attendance register with the covering employee
+as the marker. Registered students see these marks in their existing portal and
+receive the standard attendance notification. Imported children's marks retain
+the existing transfer-to-student behavior when their registration is completed.
+No schema migration or changes to existing class assignments are required.
+Validation: `node scripts/test-people.mjs tests/attendance-sharing.test.ts` and
+`node tests/attendance-sharing.browser.mjs` (after web and mobile builds).
