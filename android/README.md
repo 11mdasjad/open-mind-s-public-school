@@ -1,4 +1,16 @@
-# Open Mind School APK 1.8.0
+# Open Mind School APK 1.9.0
+
+## Version 1.9.0 — Editable student lists and automatic updates
+
+Super Admin can edit names and roll numbers from Students → class → Edit class
+list, and open All details for the full student form. Saved changes refresh
+other visible student, profile, attendance and fee screens within about five
+seconds while connected. Unsaved input is preserved, and stale forms cannot
+overwrite a newer edit. Existing credentials, attendance and fee links remain.
+Install this update for automatic refresh in the Android app; the older bundled
+APK UI does not receive JavaScript changes from a website deployment.
+Uses version code 20 and the existing school release signing key.
+
 
 ## Version 1.8.0 — Class attendance sharing
 

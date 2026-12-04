@@ -12,7 +12,7 @@ export function registerStudentProfiles(router: any, {wrap, fail, requireStudent
     if (!(await allowedDraftStudents(req)).some(row=>row.id===req.params.id)) fail(404, 'Student not found.');
     const draft = await db.entry.findFirst({where: {id: req.params.id, module: 'studentDrafts', archived: false}});
     if (!draft) fail(404, 'Student not found.');
-    return {...draft!.data as any, id: draft!.id, admissionNo: '', isDraft: true};
+    return {...draft!.data as any, id: draft!.id, admissionNo: '', isDraft: true, updatedAt: draft!.updatedAt};
   }
   const readable = (req: any, module: string) => ['view', 'manage'].includes(req.account.permissions?.[module]);
   const linksFor = (id: string) => ({module: 'studentDocuments', archived: false, data: {path: ['profileId'], equals: id}});

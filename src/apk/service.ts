@@ -1,10 +1,12 @@
 import {useCallback,useEffect,useState} from 'react';
 import {api} from '../api';
+import {useStudentRevision} from '../student-sync';
 export {api};
 export function useRecords<T=any>(path:string|null){
+ const studentRevision=useStudentRevision();
  const [data,setData]=useState<T|null>(null),[loading,setLoading]=useState(!!path),[error,setError]=useState(''),[revision,setRevision]=useState(0);
  const retry=useCallback(()=>setRevision(v=>v+1),[]);
- useEffect(()=>{let current=true;setData(null);setError('');setLoading(!!path);if(path)api(path).then(value=>{if(current)setData(value);}).catch(e=>{if(current)setError(e.message);}).finally(()=>{if(current)setLoading(false);});return()=>{current=false;};},[path,revision]);
+ useEffect(()=>{let current=true;setData(null);setError('');setLoading(!!path);if(path)api(path).then(value=>{if(current)setData(value);}).catch(e=>{if(current)setError(e.message);}).finally(()=>{if(current)setLoading(false);});return()=>{current=false;};},[path,revision,studentRevision]);
  return {data,loading,error,retry};
 }
 export function installApkNetworkHandling(){

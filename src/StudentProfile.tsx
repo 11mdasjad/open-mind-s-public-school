@@ -3,6 +3,7 @@ import {ArrowLeft, Download, Pencil, Upload, UserRound} from 'lucide-react';
 import {api, rupees, today} from './api';
 import './student-profile.css';
 import {FeeAssignmentForm} from './FeeSchedule';
+import {useStudentRevision} from './student-sync';
 
 type Row = Record<string, any>;
 const dateLabel = (value: string) => value ? new Date(value.slice(0,10) + 'T12:00:00').toLocaleDateString('en-IN', {day:'numeric', month:'short', year:'numeric'}) : 'Not provided';
@@ -10,15 +11,16 @@ const monthLabel = (value: string) => new Date(value + '-01T12:00:00').toLocaleD
 const netPaid = (invoice: Row) => invoice.payments.reduce((sum: number, payment: Row) => sum + payment.amount - (payment.refunds || []).reduce((n: number, refund: Row) => n + refund.amount, 0), 0);
 
 export function StudentProfile({id, revision, onBack, onEdit, renderDetails, initialTab='Overview', feesOnly=false, academicSession=''}: {initialTab?: string; feesOnly?: boolean; academicSession?: string; id: string; revision: number; onBack: () => void; onEdit: (student: Row) => void; renderDetails: (student: Row) => ReactNode}) {
+  const studentRevision = useStudentRevision();
   const [data, setData] = useState<Row | null>(null), [tab, setTab] = useState(initialTab), [month, setMonth] = useState(today().slice(0,7));
   const [version, setVersion] = useState(0), [loading, setLoading] = useState(true), [error, setError] = useState(''), [notice, setNotice] = useState(''), [busy, setBusy] = useState(false);
   const [feeMonth,setFeeMonth]=useState(''),[feeYear,setFeeYear]=useState(today().slice(0,4)),[addingFee,setAddingFee]=useState(false);
   const [paymentInvoice, setPaymentInvoice] = useState<Row | null>(null), [requestId, setRequestId] = useState('');
   useEffect(() => {
     let live = true; setLoading(true); setError('');
-    api(`/students/${encodeURIComponent(id)}/profile?month=${month}`).then(result => {if(live) setData(result);}).catch(e => {if(live) setError(e.message);}).finally(() => {if(live) setLoading(false);});
+    api(`/students/${encodeURIComponent(id)}/profile?month=${month}`).then(result => {if(live) setData(result);}).catch(e => {if(live) {setData(null); setError(e.message);}}).finally(() => {if(live) setLoading(false);});
     return () => {live = false;};
-  }, [id, month, version, revision]);
+  }, [id, month, version, revision, studentRevision]);
   async function upload(file: File | undefined, kind: string) {
     if (!file) return;
     setError(''); setNotice('');

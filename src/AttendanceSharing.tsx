@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react';
 import {Share2,RefreshCw,ArrowLeft,CheckCircle2,Save} from 'lucide-react';
 import {api,today} from './api';
+import {studentChangeEvent} from './student-events';
 import {classLabel,compareStudentRoll} from '../shared/student-register';
 import './attendance-sharing.css';
 type Row=Record<string,any>;
@@ -25,7 +26,18 @@ export function AttendanceSharing({user}:{user:Row}){
 }
 function SharedAttendance({id,onClose,onDirtyChange}:{id:string;onClose:()=>void;onDirtyChange:(value:boolean)=>void}){
  const [data,setData]=useState<Row|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[edits,setEdits]=useState<Record<string,string>>({}),[busy,setBusy]=useState(false),[editing,setEditing]=useState(false),[message,setMessage]=useState('');
- useEffect(()=>{let live=true;api(`/attendance/shared/${id}`).then(value=>{if(live)setData(value);}).catch(e=>{if(live)setError(e.message);}).finally(()=>{if(live)setLoading(false);});return()=>{live=false;};},[id]);
+ useEffect(()=>{
+  let live=true,pending=false;
+  const refresh=async()=>{
+   if(pending||document.visibilityState==='hidden')return;pending=true;
+   try{const value=await api(`/attendance/shared/${id}`);if(live){setData(value);setError('');const ids=new Set(value.students.map((student:Row)=>student.id));setEdits(previous=>Object.fromEntries(Object.entries(previous).filter(([key])=>ids.has(key))));}}
+   catch(e:any){if(live){setData(null);setError(e.message);}}
+   finally{pending=false;if(live)setLoading(false);}
+  };
+  void refresh();const timer=window.setInterval(refresh,5000);
+  window.addEventListener(studentChangeEvent,refresh);window.addEventListener('online',refresh);document.addEventListener('visibilitychange',refresh);
+  return()=>{live=false;clearInterval(timer);window.removeEventListener(studentChangeEvent,refresh);window.removeEventListener('online',refresh);document.removeEventListener('visibilitychange',refresh);};
+ },[id]);
  const dirty=Object.keys(edits).length>0;
  useEffect(()=>{onDirtyChange(dirty);return()=>onDirtyChange(false);},[dirty,onDirtyChange]);
  useEffect(()=>{if(!dirty)return;const protect=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',protect);return()=>window.removeEventListener('beforeunload',protect);},[dirty]);

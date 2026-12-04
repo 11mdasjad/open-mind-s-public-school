@@ -1,4 +1,6 @@
 import {useEffect,useRef,useState,lazy,Suspense} from 'react';
+import {useStudentSync} from '../student-sync';
+import {canAccessModule} from '../../shared/portals';
 import {ArrowLeft,Menu} from 'lucide-react';
 import {portalForRole,portalHome,portalNames,moduleCatalog} from '../../shared/portals';
 import {Login} from './Login';
@@ -11,6 +13,7 @@ const custom=new Set(['overview',...Object.keys(groups),'attendance-calendar','r
 function dirtyAttendance(){return !!document.querySelector('.rw-review-state.is-pending');}
 export function ApkApp(){
  const [route,setRoute]=useState(location.hash.slice(1)||'/login/admin'),[user,setUser]=useState<Row|null>(null),[message,setMessage]=useState(''),[drawer,setDrawer]=useState(false);
+ useStudentSync(!!user && canAccessModule(user.role,'students',user.permissions),user?.id||'');
  const previous=useRef(route);
  useEffect(()=>{
   const change=()=>{const next=location.hash.slice(1)||'/login/admin';if(next!==previous.current&&dirtyAttendance()&&!window.confirm('Leave this screen and discard unsaved attendance changes?')){history.replaceState(null,'',`#${previous.current}`);return;}previous.current=next;setRoute(next);setDrawer(false);window.scrollTo(0,0);};

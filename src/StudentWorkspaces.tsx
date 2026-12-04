@@ -8,12 +8,14 @@ import {classLabel, compareStudentRoll, studentGroups, studentGroupLabel} from '
 import {canManageModule} from '../shared/portals';
 import './student-workspaces.css';
 import {SchoolFeeSchedule} from './FeeSchedule';
+import {useStudentRevision} from './student-sync';
 type Row=Record<string,any>;
 const statuses=['Present','Absent','Late','Half Day','Leave'];
 const dayLabel=(day:string)=>new Date(`${day}T12:00:00`).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
 function useRoster(revision:number,endpoint='/students/register'){
+  const studentRevision = useStudentRevision();
   const [roster,setRoster]=useState<Row[]>([]),[error,setError]=useState(''),[loading,setLoading]=useState(true);
-  useEffect(()=>{let live=true;setLoading(true);api(endpoint).then(rows=>{if(live){setRoster(rows);setError('');}}).catch(e=>{if(live)setError(e.message);}).finally(()=>{if(live)setLoading(false);});return()=>{live=false;};},[revision,endpoint]);
+  useEffect(()=>{let live=true;api(endpoint).then(rows=>{if(live){setRoster(rows);setError('');}}).catch(e=>{if(live)setError(e.message);}).finally(()=>{if(live)setLoading(false);});return()=>{live=false;};},[revision,endpoint,studentRevision]);
   return {roster,error,loading};
 }
 export function ClassCards({roster,onSelect,purpose,assignedOnly=false}:{roster:Row[];onSelect:(name:string)=>void;purpose:string;assignedOnly?:boolean}){
@@ -33,6 +35,7 @@ export function AttendanceWorkspace({user,staffAttendance}:{user:Row;staffAttend
     api('/attendance/register?'+new URLSearchParams({className:group.className,section:group.section||'',month})).then(result=>{if(live)setRecords(result.records.filter((r:Row)=>ids.has(r.personKey)));}).catch(e=>{if(live)setError(e.message);}).finally(()=>{if(live)setLoading(false);});return()=>{live=false;};
   },[selected,month,revision,roster]);
   const classRoster=useMemo(()=>roster.filter(s=>studentGroupLabel(s as any)===selected).sort(compareStudentRoll),[roster,selected]);
+  useEffect(()=>{const ids=new Set(classRoster.map(student=>student.id));setEdits(previous=>Object.fromEntries(Object.entries(previous).filter(([id])=>ids.has(id))));},[classRoster]);
   const people=useMemo(()=>classRoster.filter(s=>(!section||s.section===section)&&[s.name,s.admissionNo,s.details?.rollNumber].some(value=>String(value||'').toLowerCase().includes(search.toLowerCase()))),[classRoster,section,search]);
   const dayRecords=useMemo(()=>new Map(records.filter(r=>r.date===day).map(r=>[r.personKey,r])),[records,day]);
   const summary=useMemo(()=>{

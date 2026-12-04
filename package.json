@@ -25,6 +25,7 @@
     "android:signing": "node scripts/android-signing.mjs",
     "android:build": "npm run android:prepare && npm run android:signing && cd android && ./gradlew assembleRelease",
     "test:people": "node scripts/test-people.mjs",
+    "test:students": "node scripts/test-people.mjs tests/student-editing.test.ts",
     "teachers:create": "tsx scripts/create-class-teachers.ts"
   },
   "dependencies": {

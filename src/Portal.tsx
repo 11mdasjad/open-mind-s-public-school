@@ -61,6 +61,8 @@ import { modules, admins, roles, type Field } from "../shared/modules";
 import "./portal-theme.css";
 import "./student-roster.css";
 import {compareStudentRoll, studentGroups, studentGroupLabel} from '../shared/student-register';
+import {useStudentRevision} from './student-sync';
+import {StudentClassEditor} from './StudentClassEditor';
 const FeeOffice=lazy(()=>import("./FeeOffice").then(m=>({default:m.FeeOffice})));
 const EmployeeDirectory=lazy(()=>import('./EmployeeDirectory').then(m=>({default:m.EmployeeDirectory})));
 const AdminDashboard=lazy(()=>import('./AdminDashboard').then(m=>({default:m.AdminDashboard})));
@@ -291,6 +293,8 @@ export function Portal({
   const kind=portalForRole(user.role);
   const canSee=(key:string)=>canAccessModule(user.role,key,user.permissions);
   const canManage=(key:string)=>canManageModule(user.role,key,user.permissions);
+  const studentRevision = useStudentRevision();
+  const loadedTab = useRef<string | null>(null);
   const operational=["principal","teacher","hr","accounts"].includes(kind);
   const member=!isAdmin;
   const displayLabel=(key:string)=>portalDisplayLabel(key,user.role);
@@ -338,9 +342,9 @@ export function Portal({
   }, [route]);
   useEffect(() => {
     let live = true;
-    setLoading(true);
+    const background = loadedTab.current === tab;
+    if (!background) {setLoading(true); setRows([]);}
     setError("");
-    setRows([]);
     if(!canSee(tab)){setError('This section is not available in your portal.');setLoading(false);return;}
     const p =
       tab === "overview"
@@ -353,6 +357,7 @@ export function Portal({
             );
     p.then((d) => {
       if (live) {
+        loadedTab.current = tab;
         if (tab === "overview") setStats(d);
         else
           setRows(
@@ -360,12 +365,12 @@ export function Portal({
           );
       }
     })
-      .catch((e) => live && setError(e.message))
+      .catch((e) => {if (live) {if (background) notify(`Could not refresh records: ${e.message}`); else setError(e.message);}})
       .finally(() => live && setLoading(false));
     return () => {
       live = false;
     };
-  }, [tab, revision]);
+  }, [tab, revision, studentRevision]);
   useEffect(() => {
     api("/school-settings").then(setSchool).catch(()=>{});
 
@@ -375,13 +380,15 @@ export function Portal({
     const fields=extraFields[tab]||modules[tab]?.fields||[];
     const needsStudents=tab!=='fees'&&(['reports','exams','loans','transport'].includes(tab)||fields.some(f=>f.type==='student'));
     const needsEmployees=fields.some(f=>f.type==='employee');
-    setStudents([]);setEmployees([]);setStudentDrafts([]);
+    if (!needsStudents) setStudents([]);
+    if (!needsEmployees) setEmployees([]);
+    if (tab !== 'students') setStudentDrafts([]);
     if(canSee('students')&&needsStudents)api('/students').then(value=>{if(live)setStudents(value)}).catch(()=>{});
     if(tab==='students'&&['Super Admin','School Admin','Principal'].includes(user.role))
       api('/student-drafts').then(value=>{if(live)setStudentDrafts(value)}).catch(e=>{if(live)notify(e.message)});
     if(needsEmployees)api('/directory').then(value=>{if(live)setEmployees(value)}).catch(()=>{});
     return()=>{live=false};
-  }, [revision, tab, user.id]);
+  }, [revision, studentRevision, tab, user.id]);
   async function action(url: string, method = "POST", body?: any) {
     try {
       await api(url, method, body);
@@ -404,6 +411,7 @@ export function Portal({
     return {
       ...data,
       id: draft.id,
+      updatedAt: draft.updatedAt,
       name: data.name || "",
       className: data.className || "",
       details,
@@ -443,6 +451,11 @@ export function Portal({
   ];
   const studentClassGroups = studentGroups(displayRows as any).filter(group=>!["Teacher","Class Teacher"].includes(user.role)||group.count>0);
   const addEmployee = () => setModal({type:'form',title:'Add employee',fields:employeeFields,endpoint:'/employees',module:'employees',defaults:{joiningDate:today()}});
+  const acceptStudent = (student: Row) => {
+    if (student.isDraft) setStudentDrafts(previous => previous.map(row => row.id === student.id ? {...row, updatedAt: student.updatedAt, data: student} : row));
+    else setRows(previous => previous.map(row => row.id === student.id ? student : row));
+  };
+  const leaveClassEditor = () => !document.querySelector('[data-student-dirty=true]') || window.confirm('Discard unsaved student changes?');
   const editStudentDraft = (student: Row) =>
     setModal({
       type: "form",
@@ -494,7 +507,7 @@ export function Portal({
       title: `Edit ${modules[tab]?.singular || tab.slice(0, -1)}`,
       fields:
         tab === "students"
-          ? studentFields
+          ? [{key:'admissionNo',label:'Admission number',required:true}, ...studentFields]
           : tab === "employees"
             ? employeeFields
             : modules[tab]?.fields,
@@ -1609,6 +1622,7 @@ export function Portal({
                         </h2>
                       </div>
                       <div className="student-roster-controls">
+                        {user.role === 'Super Admin' && selectedStudentClass && canManage('students') && <button className="button light" onClick={() => setModal({type:'class-editor', title:`Edit students · ${selectedStudentClass}`, students:filtered})}>Edit class list <Pencil size={15}/></button>}
                         <span>
                           {filtered.length}{" "}
                           {filtered.length === 1 ? "student" : "students"}
@@ -1759,10 +1773,10 @@ export function Portal({
             )[modal.type] ||
             "Details"
           }
-          onClose={() => setModal(null)}
-          wide={modal.type === "form" || modal.type === "student-profile"}
+          onClose={() => {if (modal.type !== 'class-editor' || leaveClassEditor()) setModal(null);}}
+          wide={modal.type === "form" || modal.type === "student-profile" || modal.type === 'class-editor'}
         >
-          {modal.type === 'student-profile' ? (
+          {modal.type === 'class-editor' ? <StudentClassEditor students={modal.students.map((student:Row)=>displayRows.find(row=>row.id===student.id)||student)} onSaved={acceptStudent} onDetails={student=>{if(leaveClassEditor()){if(student.isDraft)editStudentDraft(student);else edit(student);}}}/> : modal.type === 'student-profile' ? (
             <StudentRecordProfile student={modal.record} />
           ) : modal.type === 'peopleCredentials' ? <CredentialBatch credentials={modal.credentials} notify={notify}/> : modal.type === 'credentials' ? <EmployeeCredentials credentials={modal.credentials} notify={notify}/>:modal.type === 'details' ? <div className="record-details"><dl>{(modules[tab]?.fields||[]).filter(f=>!['title','documentId'].includes(f.key)).map(f=><div key={f.key}><dt>{f.label}</dt><dd>{f.type==='employee'?employees.find(e=>e.id===modal.record.data[f.key])?.name||'School employee':f.type==='student'?students.find(s=>s.id===modal.record.data[f.key])?.name||'Student':String(modal.record.data[f.key]??'—')}</dd></div>)}</dl>{modal.record.data.documentId&&<a className="button light" href={`/api/documents/${modal.record.data.documentId}`}><Download size={16}/> Download attachment</a>}{tab==='submissions'&&modal.record.data.feedback&&<p><strong>Teacher feedback:</strong> {modal.record.data.feedback}</p>}{tab==='homework'&&user.role==='Student'&&<button className="button dark" onClick={()=>setModal({type:'submit',title:'Submit your work',assignment:modal.record})}>Submit your work <ArrowUpRight size={16}/></button>}</div> : modal.type==='submit'? <SubmissionForm assignment={modal.assignment} onDone={()=>{setModal(null);refresh();notify('Your assignment has been submitted.');go('submissions')}}/> : modal.type === "grading" ? (
             <GradingRules
@@ -1799,6 +1813,8 @@ export function Portal({
               employees={employees}
               module={modal.module||tab}
               onSave={(r) => {
+                if (modal.module === 'studentDrafts') setStudentDrafts(previous=>previous.map(row=>row.id===r.id?r:row));
+                else if (tab === 'students' && modal.method === 'PUT') acceptStudent(r);
                 refresh();
                 notify("Record saved successfully.");
                 if(modal.endpoint?.endsWith('/payment-requests')){setModal(null);go('paymentVerifications');notify('Collection saved. Submit it for independent verification.');}
@@ -2130,6 +2146,7 @@ function RecordForm({
           else if (f.required) d[f.key] = "";
         });
         try {
+          if (method === 'PUT' && ['students','studentDrafts'].includes(module) && defaults.updatedAt) d.expectedUpdatedAt = defaults.updatedAt;
           if(endpoint==='/employees'&&method==='POST')d.generateCredentials=true;
           onSave(await api(endpoint, method, d));
         } catch (e: any) {

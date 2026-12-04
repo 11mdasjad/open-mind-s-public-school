@@ -150,6 +150,9 @@ app.use(
   rateLimit({
     windowMs: 60000,
     limit: process.env.NODE_ENV==='test'?3000:300,
+    // Student sync has its own allowance so a shared school connection's
+    // background checks cannot consume the normal login/save request budget.
+    keyGenerator: req => `${req.ip}:${req.method === 'GET' && req.path === '/students/changes' ? 'student-sync' : 'api'}`,
     standardHeaders: "draft-7",
     legacyHeaders: false,
   }),
@@ -610,6 +613,41 @@ router.get(
   }),
 );
 const studentDraftAccess = ["Super Admin", "School Admin", "Principal"];
+// Only an opaque change token leaves this endpoint. Normal roster/profile reads
+// still enforce the current account's class and record permissions.
+router.get('/students/changes', wrap(async (_req, res) => {
+  const latest = await db.auditLog.findFirst({
+    where: {OR: [{entity: {in: ['student', 'students', 'student-draft', 'student-drafts', 'academics']}}, {action: 'assign-class', entity: 'employee'}]},
+    orderBy: [{createdAt: 'desc'}, {id: 'desc'}], select: {id: true},
+  });
+  res.set('Cache-Control', 'private, no-store').json({version: latest?.id || 'initial'});
+}));
+router.patch('/students/:id/identity', wrap(async (req, res) => {
+  if (!studentEditRoles.includes(req.account.role)) fail(403, 'Your role cannot edit student records.');
+  const input = z.object({name: str, rollNumber: z.string().trim().max(100), expectedUpdatedAt: z.string().datetime()}).strict().parse(req.body);
+  const expected = new Date(input.expectedUpdatedAt);
+  const result = await db.$transaction(async tx => {
+    const student = await tx.student.findFirst({where: {id: req.params.id, archived: false}});
+    if (student) {
+      const changed = await tx.student.updateMany({where: {id: student.id, updatedAt: expected}, data: {
+        name: input.name, details: {...student.details as any, rollNumber: input.rollNumber},
+      }});
+      if (!changed.count) fail(409, 'This student was changed elsewhere. Reopen the editor to review the latest details before saving.');
+      await tx.user.update({where: {id: student.userId}, data: {name: input.name}});
+      return {...await tx.student.findUniqueOrThrow({where: {id: student.id}}), isDraft: false};
+    }
+    if (!studentDraftAccess.includes(req.account.role)) fail(403, 'Your role cannot edit incomplete student records.');
+    const draft = await tx.entry.findFirst({where: {id: req.params.id, module: 'studentDrafts', archived: false}});
+    if (!draft) fail(404, 'Student not found.');
+    const data = {...draft.data as any, name: input.name, details: {...(draft.data as any).details, rollNumber: input.rollNumber}};
+    const changed = await tx.entry.updateMany({where: {id: draft.id, updatedAt: expected}, data: {title: input.name, data}});
+    if (!changed.count) fail(409, 'This student was changed elsewhere. Reopen the editor to review the latest details before saving.');
+    const saved = await tx.entry.findUniqueOrThrow({where: {id: draft.id}});
+    return {...data, id: draft.id, admissionNo: '', isDraft: true, updatedAt: saved.updatedAt};
+  });
+  await audit(req, 'update', result.isDraft ? 'student-draft' : 'student', result.id);
+  res.json(result);
+}));
 router.get('/students/register', wrap(async(req,res)=>{
   const [students,drafts]=await Promise.all([allowedStudents(req),allowedDraftStudents(req)]);
   res.json([...students.map(s=>({...s,isDraft:false})),...drafts]);
@@ -725,6 +763,7 @@ router.put(
         phone: z.string().max(1000).default(""),
         address: z.string().max(1000).default(""),
         details: z.record(z.string(), z.any()).default({}),
+        expectedUpdatedAt: z.string().datetime().optional(),
       })
       .strict()
       .parse(req.body);
@@ -736,12 +775,14 @@ router.put(
       },
     });
     if (!existing) fail(404, "Incomplete student record not found.");
-    const record = await db.entry.update({
-      where: { id: existing.id },
-      data: {
-        title: input.name.trim() || String(input.details.rollNumber || "Unnamed student"),
-        data: input,
-      },
+    const {expectedUpdatedAt, ...values} = input;
+    const record = await db.$transaction(async tx => {
+      const changed = await tx.entry.updateMany({
+        where: {id: existing.id, ...(expectedUpdatedAt ? {updatedAt: new Date(expectedUpdatedAt)} : {})},
+        data: {title: values.name.trim() || String(values.details.rollNumber || 'Unnamed student'), data: values},
+      });
+      if (!changed.count) fail(409, 'This student was changed elsewhere. Reopen the editor to review the latest details before saving.');
+      return tx.entry.findUniqueOrThrow({where: {id: existing.id}});
     });
     await audit(req, "update", "student-draft", record.id);
     res.json(record);
@@ -897,22 +938,32 @@ router.put(
   "/students/:id",
   wrap(async (req, res) => {
     if(!studentEditRoles.includes(req.account.role))fail(403,'Your role cannot edit student records.');
-    const d = studentSchema.parse(req.body);
-    const previous = await db.student.findUnique({
-      where: { id: req.params.id },
+    const {expectedUpdatedAt, ...d} = studentSchema.extend({admissionNo: str.optional(), expectedUpdatedAt: z.string().datetime().optional()}).parse(req.body);
+    const previous = await db.student.findFirst({
+      where: { id: req.params.id, archived: false },
     });
     if (!previous) fail(404, "Student not found.");
-    if (d.parentEmail !== previous!.parentEmail)
-      fail(
-        400,
-        "Parent account relinking requires an administrator migration; parent email cannot be changed here.",
-      );
+    if (d.email === d.parentEmail) fail(400, 'Student and parent need different email addresses.');
     const s = await db.$transaction(async (tx) => {
+      let parentId = previous!.parentId;
+      if (d.parentEmail !== previous!.parentEmail) {
+        const parent = await tx.user.findUnique({where: {email: d.parentEmail}});
+        if (parent && parent.role !== 'Parent') fail(409, 'Parent email already belongs to another school account.');
+        parentId = parent?.id || (await tx.user.create({data: {
+          name: d.parentName, email: d.parentEmail, role: 'Parent', active: false,
+          passwordHash: await bcrypt.hash(randomBytes(32).toString('hex'), 12),
+        }})).id;
+      }
+      const changed = await tx.student.updateMany({
+        where: {id: previous!.id, ...(expectedUpdatedAt ? {updatedAt: new Date(expectedUpdatedAt)} : {})},
+        data: {...d, parentId},
+      });
+      if (!changed.count) fail(409, 'This student was changed elsewhere. Reopen the editor to review the latest details before saving.');
       await tx.user.update({
         where: { id: previous!.userId },
         data: { name: d.name, email: d.email },
       });
-      return tx.student.update({ where: { id: req.params.id }, data: d });
+      return tx.student.findUniqueOrThrow({where: {id: previous!.id}});
     });
     await audit(req, "update", "student", s.id);
     res.json(s);

@@ -1,5 +1,7 @@
+import {announceStudentChange, studentRefreshFailedEvent} from './student-events';
 let csrf = "";
 const inFlight = new Map<string, Promise<any>>();
+export function invalidateReads() {inFlight.clear();}
 export function api(path: string, method = "GET", body?: any): Promise<any> {
   if (method !== 'GET') {
     // Navigation telemetry changes no displayed records; keep concurrent reads deduplicated.
@@ -9,7 +11,11 @@ export function api(path: string, method = "GET", body?: any): Promise<any> {
   }
   const existing=inFlight.get(path);
   if(existing)return existing;
-  const request=sendRequest(path,method,body).finally(()=>{if(inFlight.get(path)===request)inFlight.delete(path);});
+  const request=sendRequest(path,method,body).catch(error=>{
+    if (path !== '/students/changes' && /^\/(students(?:\/|$)|student-drafts(?:\/|$)|attendance\/roster|fees\/office\/state)/.test(path))
+      window.dispatchEvent(new Event(studentRefreshFailedEvent));
+    throw error;
+  }).finally(()=>{if(inFlight.get(path)===request)inFlight.delete(path);});
   inFlight.set(path,request);
   return request;
 }
@@ -61,6 +67,10 @@ async function sendRequest(path: string, method = "GET", body?: any) {
   if (!response.ok)
     throw new Error(data.error || "Something went wrong. Please try again.");
   if (data.csrf) csrf = data.csrf;
+  if (!['GET', 'HEAD'].includes(method) && /^\/(students(?:\/|$)|student-drafts(?:\/|$)|imports\/students|records\/academics|users\/class-mappings)/.test(path)) {
+    invalidateReads();
+    announceStudentChange();
+  }
   if (!["GET", "HEAD"].includes(method) && !path.startsWith('/auth/') && !path.startsWith('/notifications') && path !== '/portal-events')
     window.dispatchEvent(new Event('school-notifications-changed'));
   return data;

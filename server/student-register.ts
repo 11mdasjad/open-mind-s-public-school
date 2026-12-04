@@ -23,8 +23,8 @@ async function queryDraftStudents(req:any){
   if(!staff&&!teacher)return [];
   const classes=staff?[]:await teacherAssignments(req);
   if(!staff&&!classes.length)return [];
-  const drafts=await db.entry.findMany({where:{module:'studentDrafts',archived:false},select:{id:true,data:true}});
-  const records=drafts.map(row=>({...row.data as Record<string,any>,id:row.id,isDraft:true,admissionNo:''}));
+  const drafts=await db.entry.findMany({where:{module:'studentDrafts',archived:false},select:{id:true,data:true,updatedAt:true}});
+  const records=drafts.map(row=>({...row.data as Record<string,any>,id:row.id,isDraft:true,admissionNo:'',updatedAt:row.updatedAt}));
   return staff?records:records.filter(student=>matchesAssignment(student,classes));
 }
 export const invoiceScope = (students: {id:string}[], drafts: {id:string}[]) => ({OR:[{studentId:{in:students.map(row=>row.id)}},{draftStudentId:{in:drafts.map(row=>row.id)}}]});
