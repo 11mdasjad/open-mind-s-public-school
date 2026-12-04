@@ -127,6 +127,27 @@ try {
   await admin.setViewportSize({width:390,height:844});
   await admin.getByRole('button',{name:'Edit class list'}).click();
   await expect(admin.getByRole('form',{name:'Edit Final Student Name',exact:true})).toBeVisible();
+  // Saved rolls move rows in both directions without discarding another row's typing.
+  const sortedRows=admin.locator('.student-edit-row');
+  const movingRow=admin.getByRole('form',{name:'Edit Final Student Name',exact:true});
+  const pendingRow=admin.getByRole('form',{name:'Edit Corrected Registered Child',exact:true});
+  const pendingName=pendingRow.getByRole('textbox',{name:'Name for Corrected Registered Child',exact:true});
+  await pendingName.fill('Keep this unsaved name');
+  await movingRow.getByRole('textbox',{name:'Roll number for Final Student Name',exact:true}).fill('15');
+  await expect(sortedRows.first()).toHaveAttribute('aria-label','Edit Final Student Name');
+  failNextSave=true;
+  await movingRow.getByRole('button',{name:'Save student',exact:true}).click();
+  await expect(movingRow.getByRole('alert')).toBeVisible();
+  await expect(sortedRows.first()).toHaveAttribute('aria-label','Edit Final Student Name');
+  await movingRow.getByRole('button',{name:'Save student',exact:true}).click();
+  await expect(sortedRows.last()).toHaveAttribute('aria-label','Edit Final Student Name');
+  await expect(pendingName).toHaveValue('Keep this unsaved name');
+  await movingRow.getByRole('textbox',{name:'Roll number for Final Student Name',exact:true}).fill('1');
+  await expect(sortedRows.last()).toHaveAttribute('aria-label','Edit Final Student Name');
+  await movingRow.getByRole('button',{name:'Save student',exact:true}).click();
+  await expect(sortedRows.first()).toHaveAttribute('aria-label','Edit Final Student Name');
+  await expect(pendingName).toHaveValue('Keep this unsaved name');
+  await pendingRow.getByRole('button',{name:'Undo changes',exact:true}).click();
   const overflow=await admin.getByRole('dialog').evaluate(el=>el.scrollWidth>el.clientWidth+2);
   assert.equal(overflow,false,'The class editor fits a phone screen');
   await mkdir('test-results',{recursive:true});
@@ -134,6 +155,8 @@ try {
   await admin.screenshot({path:`test-results/student-editing-${directory}-mobile.png`,fullPage:true});
   await admin.setViewportSize({width:1400,height:1000});
   await admin.screenshot({path:`test-results/student-editing-${directory}-desktop.png`,fullPage:true});
+  await admin.getByRole('button',{name:'Close dialog',exact:true}).click();
+  await expect(admin.locator('.student-roster-table tbody tr').first()).toContainText('Final Student Name');
   assert.deepEqual(errors,[]);
   console.log('PASS: class editing, retry, cross-device auto refresh, roll sorting, unsaved attendance, conflict protection, full details and mobile layout. Fixtures only.');
 } finally {await browser.close();}

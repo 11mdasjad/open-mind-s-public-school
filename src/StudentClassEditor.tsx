@@ -1,5 +1,6 @@
 import {useEffect, useState} from 'react';
 import {api} from './api';
+import {compareStudentRoll} from '../shared/student-register';
 import './student-class-editor.css';
 type Student = Record<string, any>;
 
@@ -29,7 +30,8 @@ function StudentRow({student, onSaved, onDetails}: {student: Student; onSaved: (
 }
 
 export function StudentClassEditor({students, onSaved, onDetails}: {students: Student[]; onSaved: (row: Student) => void; onDetails: (row: Student) => void}) {
-  return <section className="student-class-editor"><p>Edit each child’s name and roll number, then save that student. Open All details to edit class, section, guardian and other information. Saved changes appear on other open screens within about 5 seconds while connected.</p>
-    {students.map(student => <StudentRow key={student.id} student={student} onSaved={onSaved} onDetails={onDetails}/>)}
+  const orderedStudents = [...students].sort(compareStudentRoll);
+  return <section className="student-class-editor"><p>Edit each child’s name and roll number, then save that student. This admin list automatically reorders by the saved roll number. Open All details to edit class, section, guardian and other information. Saved changes appear on other open screens within about 5 seconds while connected.</p>
+    {orderedStudents.map(student => <StudentRow key={student.id} student={student} onSaved={onSaved} onDetails={onDetails}/>)}
   </section>;
 }
