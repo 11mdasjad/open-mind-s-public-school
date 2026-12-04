@@ -55,6 +55,7 @@ async function open(role, route, viewport={width:1400,height:1000}) {
   await page.goto(origin+'/#/'+route);
   if(directory==='dist-mobile'){
     if(role==='Class Teacher'||role==='Student')await page.getByRole('link',{name:role==='Student'?'Student':'Teacher',exact:true}).click();
+    await expect(page.getByRole('button',{name:role==='Student'?'Sign in as student':role==='Class Teacher'?'Sign in as teacher':'Sign in as super admin',exact:true})).toBeVisible();
     await page.locator('[name=identifier]').fill('fixture@school.test');
     await page.locator('[name=password]').fill('fixture-password');
     await page.getByRole('button',{name:/Sign in as/}).click();
@@ -114,6 +115,7 @@ try {
   await profile.reload();
   if(directory==='dist-mobile'){
     await profile.getByRole('link',{name:'Teacher',exact:true}).click();
+    await expect(profile.getByRole('button',{name:'Sign in as teacher',exact:true})).toBeVisible();
     await profile.locator('[name=identifier]').fill('fixture@school.test');
     await profile.locator('[name=password]').fill('fixture-password');
     await profile.getByRole('button',{name:'Sign in as teacher',exact:true}).click();
