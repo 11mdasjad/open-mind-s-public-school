@@ -12,6 +12,17 @@ export function useStudentRevision() {
   return revision;
 }
 
+// A renamed student's signed-in header must match the refreshed profile too.
+export function useStudentAccount(account: Record<string, any> | null, onUpdate: (user: any) => void) {
+  const revision = useStudentRevision();
+  useEffect(() => {
+    if (account?.role !== 'Student') return;
+    let active = true;
+    void api('/auth/me').then(result => {if (active && result.user?.id === account.id) onUpdate(result.user);}).catch(() => {});
+    return () => {active = false;};
+  }, [account?.id, account?.role, revision, onUpdate]);
+}
+
 export function useStudentSync(enabled: boolean, accountId: string) {
   useEffect(() => {
     if (!enabled) return;

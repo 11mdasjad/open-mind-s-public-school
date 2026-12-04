@@ -23,7 +23,7 @@ async function open(role, route, viewport={width:1400,height:1000}) {
     if(url.origin!==origin)return intercepted.abort();
     if(p.startsWith('/api/')) {
       let json=[];
-      if(p==='/api/auth/me'||p==='/api/auth/login')json={user:{id:role,name:role,role},csrf:'fixture-csrf'};
+      if(p==='/api/auth/me'||p==='/api/auth/login')json={user:{id:role,name:role==='Student'?registered.name:role,role},csrf:'fixture-csrf'};
       else if(p==='/api/setup')json={required:false};
       else if(p==='/api/public')json={pages:{},settings:{}};
       else if(p==='/api/school-settings')json={academicSession:'2026–2027'};
@@ -54,7 +54,7 @@ async function open(role, route, viewport={width:1400,height:1000}) {
   });
   await page.goto(origin+'/#/'+route);
   if(directory==='dist-mobile'){
-    if(role==='Class Teacher')await page.getByRole('link',{name:'Teacher',exact:true}).click();
+    if(role==='Class Teacher'||role==='Student')await page.getByRole('link',{name:role==='Student'?'Student':'Teacher',exact:true}).click();
     await page.locator('[name=identifier]').fill('fixture@school.test');
     await page.locator('[name=password]').fill('fixture-password');
     await page.getByRole('button',{name:/Sign in as/}).click();
@@ -67,6 +67,7 @@ try {
   const admin=await open('Super Admin','admin/students');
   const teacher=await open('Class Teacher','teacher/attendance');
   const profile=await open('Class Teacher','teacher/students?profile=draft');
+  const pupil=await open('Student','student/students?profile=registered');
   await teacher.getByRole('button',{name:'Nursery A attendance, 2 students',exact:true}).click();
   await teacher.getByRole('group',{name:'Attendance for Imported Child'}).getByRole(directory==='dist-mobile'?'checkbox':'radio',{name:'Present',exact:true}).check();
   await admin.getByRole('button',{name:'Nursery A, 2 students',exact:true}).click();
@@ -88,6 +89,11 @@ try {
   await expect(attendanceRow.getByRole(directory==='dist-mobile'?'checkbox':'radio',{name:'Present',exact:true})).toBeChecked();
   await expect(teacher.locator('tbody tr').first()).toContainText('Corrected Child');
 
+  const registeredRow=admin.getByRole('form',{name:'Edit Registered Child',exact:true});
+  await registeredRow.getByRole('textbox',{name:'Name for Registered Child',exact:true}).fill('Corrected Registered Child');
+  await registeredRow.getByRole('button',{name:'Save student',exact:true}).click();
+  await expect(pupil.getByRole('heading',{name:'Corrected Registered Child',exact:true})).toBeVisible();
+  await expect(pupil.locator('.sidebar-user')).toContainText('Corrected Registered Child');
   await row.getByRole('textbox',{name:'Name for Corrected Child',exact:true}).fill('Unsubmitted typing');
   version++;draft={...draft,name:'Changed on another device',updatedAt:stamp()};
   row=admin.getByRole('form',{name:'Edit Changed on another device',exact:true});

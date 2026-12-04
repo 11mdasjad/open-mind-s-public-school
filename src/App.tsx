@@ -31,7 +31,7 @@ import {
   EyeOff,
 } from "lucide-react";
 import { api } from "./api";
-import {useStudentSync} from "./student-sync";
+import {useStudentAccount, useStudentSync} from "./student-sync";
 import {canAccessModule} from "../shared/portals";
 import { appRoute, mobileApp } from './mobile';
 const HomePage=lazy(()=>import("./HomePage").then(m=>({default:m.HomePage})));
@@ -53,6 +53,7 @@ export function App() {
   const [modal, setModal] = useState("");
   const [user, setUser] = useState<any>(null);
   useStudentSync(!!user && canAccessModule(user.role, "students", user.permissions), user?.id || "");
+  useStudentAccount(user, setUser);
   const [setup, setSetup] = useState(false);
   const [authReady,setAuthReady]=useState(false);
   const [menu, setMenu] = useState(false);
