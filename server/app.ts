@@ -268,7 +268,20 @@ app.post(
 );
 app.post(
   "/api/auth/login",
-  rateLimit({ windowMs: 900000, limit: 30 }),
+  rateLimit({
+    windowMs: 900000,
+    limit: 30,
+    // A shared school connection must not combine every teacher's sign-ins.
+    // Successful logins do not consume the failed-login allowance.
+    keyGenerator: (req) => hash(JSON.stringify([
+      req.ip,
+      String(req.body?.identifier || req.body?.email || '').trim().toLowerCase(),
+    ])),
+    skipSuccessfulRequests: true,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { error: 'Too many sign-in attempts for this account from this connection. Please wait 15 minutes and try again. Your password has not changed.' },
+  }),
   wrap(async (req, res) => {
     const d = z
       .object({ email:email.optional(), identifier:z.string().trim().min(1).max(200).optional(), password: z.string().max(128), portal:z.enum(portalKinds).optional() })
@@ -288,22 +301,13 @@ app.post(
     if (
       !u ||
       !valid ||
-      !u.active ||
-      (u.lockedUntil && u.lockedUntil > new Date())
+      !u.active
     ) {
-      if (u)
-        await db.user.update({
-          where: { id: u.id },
-          data: {
-            failedAttempts: { increment: 1 },
-            ...(u.failedAttempts >= 4
-              ? { lockedUntil: new Date(Date.now() + 900000) }
-              : {}),
-          },
-        });
+      // Do not lock the account globally or extend a legacy lock on retries.
+      // Request throttling above limits guessing without changing credentials.
       fail(
         401,
-        "Email or password is incorrect, or the account is temporarily locked.",
+        "Email/ID or password is incorrect, or the account is inactive. Check your login details or contact the school administrator.",
       );
     }
     if(u.role==='Parent')fail(403,'The parent portal has been removed. Please use the student account.');
