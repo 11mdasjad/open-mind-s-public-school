@@ -87,11 +87,47 @@ try{
 
  for(const key of ['classes','tasks','profile','students','academics','attendance','homework','submissions','timetable','exams','leave','notifications'])await go(key,'teacher');
  await go('homework','teacher');await page.getByRole('button',{name:'Add assignment',exact:true}).click();
- const form=page.getByRole('dialog');for(const [name,value]of [['Assignment title','New test homework'],['Class','Class 4'],['Section','A'],['Subject','English'],['Due date',day],['Instructions','Write a short paragraph.']])await form.getByLabel(name,{exact:true}).fill(value);
+ const form=page.getByRole('dialog');for(const [name,value]of [['Assignment title','New test homework'],['Class','Class 4'],['Section (leave blank if none)','A'],['Subject','English'],['Due date',day],['Instructions','Write a short paragraph.']])await form.getByLabel(name,{exact:true}).fill(value);
  await form.getByRole('button',{name:/Save/}).click();await expect(form).toHaveCount(0);assert.equal(assignments.length,2);
  await go('submissions','teacher');await page.getByRole('button',{name:'Review work',exact:true}).click();await page.getByLabel('Score (out of 100)',{exact:true}).fill('85');await page.getByLabel('Feedback',{exact:true}).fill('Test feedback');await page.getByRole('dialog').getByRole('button',{name:/Save/}).click();await expect(page.getByRole('dialog')).toHaveCount(0);assert.equal(submissions[0].data.score,85);
  await go('overview','teacher');await page.screenshot({path:'test-results/apk-teacher-home.png',fullPage:true});
  await login('admin');for(const key of ['management','reports','notifications','profile','students','employees','academics','attendance','homework','exams','fees','feeStructures','fee-history','leave','approvals','analytics'])await go(key,'admin');
+
+ // Use the available WebView size after native bars/keyboard have been inset.
+ // Native system-bar placement still requires an Android device check.
+ for(const [width,height] of [[320,568],[360,640],[390,780],[430,872],[568,260],[844,330],[768,960]]){
+  await page.setViewportSize({width,height});
+  for(const screen of ['overview','notifications']){
+   await go(screen,'admin');await page.evaluate(()=>window.scrollTo(0,0));
+   const layout=await page.evaluate(()=>{
+    const header=document.querySelector('.apk-header,.portal-header').getBoundingClientRect();
+    const nav=document.querySelector('.apk-bottom-nav').getBoundingClientRect();
+    const buttons=[...document.querySelectorAll('.apk-bottom-nav button')].map(el=>el.getBoundingClientRect());
+    return {overflow:document.documentElement.scrollWidth>innerWidth,
+     header:header.top>=0&&header.bottom<nav.top,
+     tabs:buttons.every(b=>b.left>=0&&b.right<=innerWidth&&b.top>=nav.top&&b.bottom<=innerHeight)};
+   });
+   assert.deepEqual(layout,{overflow:false,header:true,tabs:true},`${screen} fits ${width}x${height}`);
+   await page.getByRole('button',{name:'Open navigation',exact:true}).click();
+   const sidebar=page.locator('.portal-sidebar.open');
+   await expect.poll(()=>sidebar.evaluate(el=>Math.round(el.getBoundingClientRect().left))).toBe(0);
+   const last=sidebar.locator('nav button').last();await last.scrollIntoViewIfNeeded();
+   const drawer=await sidebar.evaluate(el=>{
+    const box=el.getBoundingClientRect(),nav=el.querySelector('nav').getBoundingClientRect();
+    const buttons=el.querySelectorAll('nav button'),b=buttons[buttons.length-1].getBoundingClientRect();
+    const footer=el.querySelector('.sidebar-user').getBoundingClientRect();
+    const close=el.querySelector('.sidebar-close').getBoundingClientRect();
+    return {fits:box.left>=0&&box.right<=innerWidth&&box.top>=0&&box.bottom<=innerHeight,
+     scrollable:nav.height>=44&&b.top>=nav.top-1&&b.bottom<=nav.bottom+1,
+     footer:footer.top>=nav.bottom-1&&footer.bottom<=innerHeight,
+     close:close.width>=44&&close.height>=44&&close.top>=0&&close.bottom<=innerHeight};
+   });
+   assert.deepEqual(drawer,{fits:true,scrollable:true,footer:true,close:true},`${screen} drawer fits ${width}x${height}`);
+   if(screen==='overview')await page.screenshot({path:`test-results/apk-viewport-menu-${width}x${height}.png`});
+   await page.getByRole('button',{name:'Close navigation',exact:true}).click();
+  }
+ }
+ await page.setViewportSize({width:390,height:844});
 
  await go('reports','admin');
  const studentPicker=page.getByRole('combobox',{name:'Select student for report'});
@@ -160,5 +196,5 @@ try{
  await context.setOffline(true);await expect(page.getByRole('button',{name:'Sign in as student'})).toBeDisabled();await expect(page.getByRole('status').filter({hasText:'offline'})).toBeVisible();await context.setOffline(false);
  await page.locator('[name=identifier]').fill('remembered@example.invalid');await page.locator('[name=password]').fill('never-store-this-password');await page.getByLabel('Remember me',{exact:true}).check();await page.getByRole('button',{name:'Sign in as student'}).click();await expect(page).toHaveURL(/#\/student\/overview$/);await page.reload();await expect(page.locator('[name=identifier]')).toHaveValue('remembered@example.invalid');await expect(page.locator('[name=password]')).toHaveValue('');assert.equal(await page.evaluate(()=>JSON.stringify(localStorage).includes('never-store-this-password')),false);
  assert.deepEqual(errors,[]);assert.ok(mutations.includes('/api/records/homework'));assert.ok(mutations.includes('/api/records/submissions'));assert.ok(mutations.includes('/api/records/submissions/sub1/feedback'));
- console.log('PASS: student/teacher/admin screen coverage, role tabs, homework creation/submission/review, retry, session expiry, offline login, remember-username-only, removed preview routes, readable notification/header/report layouts at four phone widths, and all three report PDF downloads.');
+ console.log('PASS: student/teacher/admin screen coverage, role tabs, homework creation/submission/review, retry, session expiry, offline login, remember-username-only, removed preview routes, readable notification/header/report layouts at four phone widths, drawer/header/tab bounds at seven phone/landscape/tablet viewport sizes, and all three report PDF downloads.');
 }catch(error){if(page){await page.screenshot({path:'test-results/apk-screens-failure.png',fullPage:true});console.error((await page.locator('body').ariaSnapshot()).slice(-7000));}throw error;}finally{await browser.close();}

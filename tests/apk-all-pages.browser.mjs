@@ -115,7 +115,7 @@ try{
  await page.evaluate(()=>location.hash='/admin/students?profile=s1');
  await page.getByRole('tablist',{name:'Student profile sections'}).waitFor();
  for(const name of ['Overview','Fees','Attendance','Documents']){await page.getByRole('tab',{name,exact:true}).click();await inspect('student-profile/'+name);await page.screenshot({path:'test-results/apk-profile-'+name.toLowerCase()+'.png'});}
- await go('attendance','admin');await page.getByRole('button',{name:'Class 4 attendance, 1 students'}).click();await inspect('attendance/class-register');
+ await go('attendance','admin');await page.getByRole('button',{name:'Class 4 A attendance, 1 students'}).click();await inspect('attendance/class-register');
  for(const key of ['attendance','fees','employees','permissions','settings','audit']){
   await go(key,'admin');await inspect('capture/'+key);await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:'test-results/apk-all-'+key+'.png'});
  }

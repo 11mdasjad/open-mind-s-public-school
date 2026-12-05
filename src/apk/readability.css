@@ -72,6 +72,19 @@
 .om-apk .portal-shell .nav-group > span, .om-apk .portal-shell .sidebar-user small { font-size: 12px; }
 .om-apk .sidebar-scrim { z-index: 110; }
 
+/* The native container handles system/keyboard insets. Keep the drawer usable
+   inside that smaller viewport, including landscape and split-screen windows. */
+.om-apk .portal-shell .portal-sidebar { width: min(280px, calc(100vw - 24px)); }
+.om-apk .portal-shell .portal-sidebar > nav { min-height: 0; overscroll-behavior-y: contain; }
+.om-apk .portal-shell .portal-sidebar > :is(.brand, .school-tag, .sidebar-user) { flex-shrink: 0; }
+.om-apk .portal-shell .sidebar-close { width: 44px; height: 44px; top: 2px; right: 2px; }
+@media (max-height: 500px) {
+  .om-apk .portal-shell .portal-sidebar { padding-top: 16px; }
+  .om-apk .portal-shell .portal-sidebar > .brand { padding-right: 28px; }
+  .om-apk .portal-shell .school-tag { margin-top: 12px; margin-bottom: 8px; }
+  .om-apk .portal-shell .sidebar-user { padding-top: 10px; padding-bottom: 10px; }
+}
+
 /* The website's notification typography was 7–11px on phones. */
 .om-apk .notification-center { gap: 16px; }
 .om-apk .notification-hero { padding: 22px 20px; background: #edf4ff; border-color: #d6e3f5; }

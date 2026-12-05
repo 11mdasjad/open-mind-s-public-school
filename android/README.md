@@ -1,4 +1,33 @@
-# Open Mind School APK 1.9.0
+# Open Mind School APK 1.9.1
+
+## Version 1.9.1 — Fit the app inside the phone's safe screen area
+
+The WebView now sits inside a native container that applies system-bar, display
+cutout and keyboard insets to the actual browser bounds. The previous padding
+on WebView itself did not keep fixed HTML controls clear of the system bars.
+Insets are consumed once in native layout, so headers, sidebar, dialogs and
+bottom tabs share the same safe viewport without duplicate CSS padding.
+This also updates after rotation and keyboard/window-size changes. System bars
+use dark icons on a light background. The sidebar keeps its menu scrollable and
+its close/profile controls accessible in short landscape windows.
+
+Version code 21 uses the existing school signing key and application ID for an
+in-place update. Browser regression coverage includes 320–430px phones, short
+landscape/keyboard-sized viewports and a tablet, on both dashboard and shared
+portal navigation. Browser tests do not emulate native Android system insets;
+physical-device checks remain necessary for notches, keyboard and gesture or
+three-button navigation. No Android device or emulator was connected at build time.
+
+Native implementation reference:
+[Android window insets in WebView](https://developer.android.com/develop/ui/views/layout/webapps/understand-window-insets).
+
+Validation for this build: TypeScript/Vite preparation, release assembly and
+Android lint passed (zero lint errors). Login/attendance/export regressions and
+the screen/viewport suite passed. The all-portal audit recorded 277 clean layout
+checks; its stale attendance class label was corrected to include section A,
+then all 41 detail checks passed separately with `APK_AUDIT_DETAIL_ONLY=1`.
+No audited page overflowed or rendered text below 12px. Release certificate
+verification matches APK 1.9.0; the delivered APK has a SHA-256 sidecar.
 
 ## Version 1.9.0 — Editable student lists and automatic updates
 
@@ -130,7 +159,7 @@ project. It retains the Android WebView package and existing backend; it is not
 a React Native/Expo rewrite and does not claim to be an EAS build.
 
 - Application ID: `in.openmindspublicschool.app`
-- Version: `1.8.0`, versionCode `19`
+- Version: `1.9.1`, versionCode `21`
 - Launcher icon: the original school logo, shared with the login screen, on a white adaptive background.
 - API origin: `https://www.openmindspublicschool.in`
 - Android 8+; signed with the same local release key as version 1.0.
